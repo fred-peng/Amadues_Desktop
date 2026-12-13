@@ -5,6 +5,7 @@ import {
   createMainWindow,
   initChatHeight,
   setCloseToTray,
+  setFrame,
   setQuitting,
   showAndFocus
 } from './window'
@@ -93,6 +94,7 @@ if (!app.requestSingleInstanceLock()) {
       // 行为项：关闭窗口的语义 + 开机自启（只在和系统状态不一致时写一次）
       setCloseToTray(config.behavior.closeToTray)
       initChatHeight(config.chat.height)
+      setFrame(config.ui.frame)
       if (config.behavior.autoLaunch !== autoLaunchEffective()) {
         applyAutoLaunch(config.behavior.autoLaunch)
       }

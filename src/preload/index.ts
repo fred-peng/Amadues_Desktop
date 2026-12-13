@@ -21,6 +21,9 @@ const api: AmadeusApi = {
   fitWindow: (size) => ipcRenderer.send('window:fit', size),
   setChatMode: (on) => ipcRenderer.send('window:chat-mode', on),
   setChatHeight: (height) => ipcRenderer.send('window:chat-height', height),
+  onFrameChanged: (cb) => {
+    ipcRenderer.on('ui:frame', (_e, on: boolean) => cb(on))
+  },
   getConfig: () => ipcRenderer.invoke('config:get') as Promise<AppConfig>,
   setConfig: (patch: Partial<AppConfig>) =>
     ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>,

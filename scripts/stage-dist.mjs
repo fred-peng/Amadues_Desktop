@@ -25,7 +25,14 @@ if (!existsSync(unpacked)) {
   process.exit(1)
 }
 
-rmSync(targetDir, { recursive: true, force: true })
+try {
+  rmSync(targetDir, { recursive: true, force: true })
+} catch (e) {
+  console.error(`无法清空 ${targetDir}`)
+  console.error(`原因：${e.code ?? e.message}`)
+  console.error('多半是应用正在从该目录运行。请先从托盘菜单「退出」，再重跑本命令。')
+  process.exit(1)
+}
 mkdirSync(targetDir, { recursive: true })
 
 cpSync(unpacked, targetDir, { recursive: true })

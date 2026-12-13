@@ -1,4 +1,5 @@
 import type { AssetsInfo } from '../../shared/api'
+import logoUrl from './assets/amadeus-logo.webp'
 import {
   destroyLive2D,
   hitTest as hitModel,
@@ -25,6 +26,9 @@ const chatLog = document.getElementById('chat-log') as HTMLDivElement
 const chatInput = document.getElementById('chat-input') as HTMLInputElement
 const chatSend = document.getElementById('chat-send') as HTMLButtonElement
 const chatResize = document.getElementById('chat-resize') as HTMLDivElement
+const frameLogo = document.getElementById('frame-logo') as HTMLImageElement
+
+frameLogo.src = logoUrl
 
 let canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 
@@ -296,6 +300,11 @@ api.onChatEmotion((emotion) => {
   if (setExpression(emotion)) api.log('info', `表情切换：${emotion}`)
 })
 
+api.onFrameChanged((on) => {
+  document.body.classList.toggle('no-frame', !on)
+  api.log('info', `背景框：${on ? '显示' : '隐藏'}`)
+})
+
 // ---------------- 语音 ----------------
 
 api.onSpeechStart((info) => {
@@ -396,6 +405,7 @@ async function boot(): Promise<void> {
 
   const cfg = await api.getConfig().catch(() => null)
   perfOn = cfg?.debug?.perf === true
+  if (cfg?.ui?.frame === false) document.body.classList.add('no-frame')
   if (cfg?.chat?.height) {
     chatHeight = Math.min(CHAT_MAX, Math.max(CHAT_MIN, cfg.chat.height))
     chat.style.height = `${chatHeight}px`

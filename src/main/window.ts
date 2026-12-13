@@ -19,6 +19,19 @@ let modelSize: { width: number; height: number } | null = null
 export const CHAT_HEIGHT_MIN = 96
 export const CHAT_HEIGHT_MAX = 440
 
+/** 背景框给窗口留的边：左右各一份，顶部留给状态栏 */
+const FRAME_PAD_X = 12
+const FRAME_PAD_TOP = 26
+let frameOn = true
+
+/** 开关背景框：关掉时窗口不再预留边距 */
+export function setFrame(on: boolean): void {
+  if (frameOn === on) return
+  frameOn = on
+  applyBounds()
+  log('info', `背景框已${on ? '显示' : '隐藏'}`)
+}
+
 function clampChat(h: number): number {
   return Math.round(Math.min(CHAT_HEIGHT_MAX, Math.max(CHAT_HEIGHT_MIN, h)))
 }
@@ -271,8 +284,10 @@ export function fitWindow(size: { width: number; height: number }): void {
 function applyBounds(): void {
   if (!win || !modelSize) return
 
-  const width = modelSize.width
-  const height = modelSize.height + chatExtra
+  const padX = frameOn ? FRAME_PAD_X : 0
+  const padTop = frameOn ? FRAME_PAD_TOP : 0
+  const width = modelSize.width + padX * 2
+  const height = modelSize.height + padTop + chatExtra
   expected = { width, height }
 
   const b = win.getBounds()

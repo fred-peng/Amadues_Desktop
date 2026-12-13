@@ -40,6 +40,9 @@ const DEFAULT_CONFIG: AppConfig = {
   },
   chat: {
     height: 132
+  },
+  ui: {
+    frame: true
   }
 }
 
@@ -62,7 +65,8 @@ export async function loadConfig(): Promise<AppConfig> {
       tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) },
       debug: { ...DEFAULT_CONFIG.debug, ...(parsed.debug ?? {}) },
       behavior: { ...DEFAULT_CONFIG.behavior, ...(parsed.behavior ?? {}) },
-      chat: { ...DEFAULT_CONFIG.chat, ...(parsed.chat ?? {}) }
+      chat: { ...DEFAULT_CONFIG.chat, ...(parsed.chat ?? {}) },
+      ui: { ...DEFAULT_CONFIG.ui, ...(parsed.ui ?? {}) }
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值
@@ -82,7 +86,8 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
     tts: { ...cur.tts, ...(patch.tts ?? {}) },
     debug: { ...cur.debug, ...(patch.debug ?? {}) },
     behavior: { ...cur.behavior, ...(patch.behavior ?? {}) },
-    chat: { ...cur.chat, ...(patch.chat ?? {}) }
+    chat: { ...cur.chat, ...(patch.chat ?? {}) },
+    ui: { ...cur.ui, ...(patch.ui ?? {}) }
   }
   cache = next
   const p = configPath()

@@ -11,6 +11,7 @@ import {
   getWin,
   resetPosition,
   setAlwaysOnTop,
+  setFrame,
   setQuitting,
   showAndFocus,
   toggleVisible
@@ -59,6 +60,18 @@ async function buildMenu(): Promise<Menu> {
       click: async (item): Promise<void> => {
         await saveConfig({ debug: { perf: item.checked } })
         configurePerf(item.checked)
+        await rebuildMenu()
+      }
+    },
+    {
+      label: '显示背景框',
+      type: 'checkbox',
+      checked: config.ui.frame,
+      click: async (item): Promise<void> => {
+        await saveConfig({ ui: { frame: item.checked } })
+        setFrame(item.checked)
+        const win = getWin()
+        if (win && !win.isDestroyed()) win.webContents.send('ui:frame', item.checked)
         await rebuildMenu()
       }
     },

@@ -7,6 +7,26 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
+    <!-- 背景框：模拟 Amadeus 运行在终端屏幕上 -->
+    <div id="frame" class="frame" aria-hidden="true">
+      <div class="frame-bg"></div>
+      <div class="frame-scan"></div>
+      <div class="frame-sweep"></div>
+      <div class="frame-header">
+        <img id="frame-logo" class="frame-logo" alt="" />
+        <span class="frame-title">AMADEUS</span>
+        <span class="frame-status">
+          <i class="frame-dot"></i>
+          <span>SYSTEM ONLINE</span>
+        </span>
+      </div>
+      <i class="frame-corner tl"></i>
+      <i class="frame-corner tr"></i>
+      <i class="frame-corner bl"></i>
+      <i class="frame-corner br"></i>
+      <div class="frame-vignette"></div>
+    </div>
+
     <div id="stage">
       <canvas id="stage-canvas"></canvas>
 
