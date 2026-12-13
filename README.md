@@ -66,7 +66,16 @@ npm run typecheck
 
 ### 已知环境限制
 
-- **不能在 DSH 这类低完整性（Low IL）shell 里启动 GUI**：低完整性进程写不了 `%APPDATA%`，Chromium 的沙箱与崩溃上报也起不来，表现为进程瞬间退出（`crashpad_client_win.cc: not connected`）。请从资源管理器或普通终端（中完整性）启动。
+- **项目目录带「低完整性」标签时，Chromium 应用必崩**。本仓库所在的
+  `E:\deepseek\dsh_workflow` 被 DSH 的 workspace-write 打了
+  `Mandatory Label\Low Mandatory Level`，且可继承。放在这个树里的 Electron 应用会：
+  1. 沙箱初始化检查失败 → `0x80000003`（STATUS_BREAKPOINT，进程 int3 自杀）
+  2. 加 `--no-sandbox` 绕过第一道检查 → 继续死在 crashpad → `0xFFFF7003`（-36861）
+  3. 表现是：不执行任何 JS、不建 `userData`、几乎无输出
+
+  因此 `start.cmd` 会先把运行时镜像到 `%LOCALAPPDATA%\AmadeusRun`（正常中等完整性）再启动。
+  **如果把仓库移到别的目录，这层镜像就不再必要。**
+- **不能在 DSH 这类低完整性（Low IL）shell 里启动 GUI**：低完整性进程写不了 `%APPDATA%`，Chromium 的沙箱与崩溃上报也起不来。请从资源管理器或普通终端（中完整性）启动。
 - DSH 会给子进程注入 `ELECTRON_RUN_AS_NODE=1`，这会让 Electron 退化成纯 Node 运行（`electron.app` 为 undefined）。若在 DSH 终端里调试，先 `Remove-Item Env:ELECTRON_RUN_AS_NODE`。
 - 在受限环境里可用 `--no-sandbox` 让 Chromium 起来，但正常桌面环境**不要**加这个参数。
 

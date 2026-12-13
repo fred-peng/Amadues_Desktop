@@ -11,10 +11,14 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $log = Join-Path $root 'launcher.log'
-$exe = Join-Path $root 'node_modules\electron\dist\electron.exe'
 $modeFile = Join-Path $root 'launch-mode.txt'
 $appLogs = Join-Path $env:APPDATA 'amadeus-desktop\logs'
 $buildOutput = Join-Path $root 'out\main\index.js'
+
+# 关键：项目目录位于 DSH 打过「低完整性」标签的树里，
+# Chromium 在低完整性路径上会以 0x80000003 / 0xFFFF7003 自杀。
+# 因此把运行时镜像到 LOCALAPPDATA（正常中等完整性）再启动。
+$runRoot = Join-Path $env:LOCALAPPDATA 'AmadeusRun'
 
 function Write-Step([string]$msg, [string]$color = 'Gray') {
     $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg
@@ -28,13 +32,20 @@ function Stop-Launcher([int]$code) {
     exit $code
 }
 
+function Test-Robocopy($code, [string]$what) {
+    if ($code -ge 8) {
+        Write-Step "$what 失败（robocopy 退出码 $code）" 'Red'
+        Stop-Launcher 1
+    }
+}
+
 Write-Host "============================================" -ForegroundColor DarkRed
 Write-Host "  Amadeus Desktop" -ForegroundColor White
 Write-Host "============================================" -ForegroundColor DarkRed
 Write-Host ""
 
-if (-not (Test-Path $exe)) {
-    Write-Step "依赖未安装：找不到 $exe" 'Red'
+if (-not (Test-Path (Join-Path $root 'node_modules\electron\dist\electron.exe'))) {
+    Write-Step "依赖未安装" 'Red'
     Write-Step "请先在本目录运行：npm install" 'Yellow'
     Stop-Launcher 1
 }
@@ -49,8 +60,28 @@ if (-not (Test-Path $buildOutput)) {
     Write-Step "构建完成" 'Green'
 }
 
-# 沙箱在部分 Windows 版本上会让 Chromium 以 0x80000003 自杀，
-# 这里逐级放宽，找到能启动的那一档并记住。
+# ---------------- 运行时镜像 ----------------
+
+Write-Step "准备运行目录：$runRoot"
+New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
+Copy-Item (Join-Path $root 'package.json') -Destination $runRoot -Force
+
+$dstOut = Join-Path $runRoot 'out'
+robocopy (Join-Path $root 'out') $dstOut /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+Test-Robocopy $LASTEXITCODE '同步 out/'
+
+$dstModules = Join-Path $runRoot 'node_modules'
+$dstExe = Join-Path $dstModules 'electron\dist\electron.exe'
+if (-not (Test-Path $dstExe)) {
+    Write-Step "首次准备运行环境，复制依赖约 300MB（1~2 分钟，只做一次）…" 'Yellow'
+    robocopy (Join-Path $root 'node_modules') $dstModules /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    Test-Robocopy $LASTEXITCODE '复制依赖'
+    Write-Step "运行环境准备完成" 'Green'
+}
+
+# ---------------- 启动 ----------------
+
+# 理论上镜像目录已经正常，但保留降级链，兼容其它环境的同类问题
 $modes = @('', '--disable-gpu-sandbox', '--no-sandbox', '--no-sandbox --disable-gpu')
 if (Test-Path $modeFile) {
     $saved = (Get-Content $modeFile -Raw -ErrorAction SilentlyContinue)
@@ -78,8 +109,8 @@ foreach ($mode in $modes) {
     Remove-Item $stdout, $stderr -ErrorAction SilentlyContinue
 
     try {
-        $proc = Start-Process -FilePath $exe -ArgumentList $argList -PassThru -Wait -NoNewWindow `
-            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        $proc = Start-Process -FilePath $dstExe -WorkingDirectory $runRoot -ArgumentList $argList `
+            -PassThru -Wait -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         $lastCode = $proc.ExitCode
     } catch {
         Write-Step "  启动进程失败：$($_.Exception.Message)" 'Red'
@@ -102,10 +133,10 @@ foreach ($mode in $modes) {
         break
     }
 
-    if ($lastCode -eq -2147483645) {
-        Write-Step "  该档被 Chromium 沙箱拒绝（STATUS_BREAKPOINT），继续降级…" 'Yellow'
-    } else {
-        Write-Step "  该档退出码异常，继续降级…" 'Yellow'
+    switch ($lastCode) {
+        -2147483645 { Write-Step "  Chromium 沙箱拒绝（STATUS_BREAKPOINT），继续降级…" 'Yellow' }
+        -36861      { Write-Step "  crashpad 未注册（0xFFFF7003），通常意味着路径/权限仍受限，继续降级…" 'Yellow' }
+        default     { Write-Step "  退出码异常，继续降级…" 'Yellow' }
     }
 }
 
@@ -114,6 +145,10 @@ if ($null -eq $worked) {
     Write-Step "所有启动模式均失败，最后一次退出码：$lastCode" 'Red'
     Write-Step "完整输出：$log" 'Yellow'
     if (Test-Path $appLogs) { Write-Step "应用日志：$appLogs" 'Yellow' }
+    Write-Host ""
+    Write-Host "----- launcher.log 尾部 -----" -ForegroundColor DarkGray
+    Get-Content $log -Tail 30 -Encoding UTF8 -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host $_ -ForegroundColor DarkGray }
     Stop-Launcher 1
 }
 
@@ -122,12 +157,14 @@ $modeLabel = '默认沙箱'
 if ($worked) { $modeLabel = $worked }
 Write-Host ""
 Write-Step "启动成功，使用模式：'$modeLabel'" 'Green'
+Write-Step "运行目录：$runRoot"
 Write-Step "启动器日志：$log"
+
 if (Test-Path $appLogs) {
     $latest = Get-ChildItem (Join-Path $appLogs '*.log') -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($latest) {
-        Write-Step "应用日志：$($latest.FullName)" 'Gray'
+        Write-Step "应用日志：$($latest.FullName)"
         Write-Host ""
         Write-Host "----- 应用日志尾部 -----" -ForegroundColor DarkGray
         Get-Content $latest.FullName -Tail 20 -Encoding UTF8 -ErrorAction SilentlyContinue |
