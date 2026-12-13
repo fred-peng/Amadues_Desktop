@@ -18,8 +18,7 @@ import {
   readdirSync,
   readFileSync,
   writeFileSync
-} from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+} from 'node:fs'import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
@@ -146,7 +145,23 @@ try {
   pause(1)
 }
 
+/** 读取仓库根目录的 .env（KEY=VALUE）；真实环境变量优先级更高，不会被覆盖 */
+function loadDotEnv() {
+  const p = join(root, '.env')
+  if (!existsSync(p)) return {}
+  const out = {}
+  for (const raw of readFileSync(p, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim()
+    if (line.length === 0 || line.startsWith('#')) continue
+    const i = line.indexOf('=')
+    if (i <= 0) continue
+    out[line.slice(0, i).trim()] = line.slice(i + 1).trim()
+  }
+  return out
+}
+
 const childEnv = {
+  ...loadDotEnv(),
   ...process.env,
   AMADEUS_DATA_DIR: dataDir,
   AMADEUS_ASSETS_DIR: join(root, 'assets')

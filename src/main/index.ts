@@ -5,6 +5,8 @@ import { createTray, destroyTray } from './tray'
 import { registerIpc } from './ipc'
 import { handleAssetsProtocol, registerAssetsScheme } from './protocol'
 import { initLogger, log } from './logger'
+import { loadConfig, llmApiKey } from './config'
+import { loadMemory } from './memory'
 
 const SHORTCUT = 'CommandOrControl+Alt+A'
 
@@ -46,6 +48,18 @@ if (!app.requestSingleInstanceLock()) {
 
     registerIpc()
     handleAssetsProtocol()
+    await loadMemory()
+
+    try {
+      const config = await loadConfig()
+      log('info', '对话配置', {
+        baseUrl: config.llm.baseUrl,
+        model: config.llm.model,
+        hasKey: llmApiKey(config).length > 0
+      })
+    } catch (e) {
+      log('warn', '读取对话配置失败', e instanceof Error ? e.message : e)
+    }
 
     try {
       await createMainWindow()

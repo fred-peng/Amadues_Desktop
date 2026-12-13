@@ -112,6 +112,111 @@ body {
   animation: pulse 2.4s ease-in-out infinite;
 }
 
+/* ---------------- 对话面板 ---------------- */
+
+.chat {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  height: 116px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(20, 16, 16, 0.86);
+  border: 1px solid rgba(185, 75, 67, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+}
+
+.chat-log {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+  scrollbar-width: thin;
+}
+
+.chat-line {
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.chat-line.user {
+  color: rgba(240, 230, 216, 0.55);
+}
+
+.chat-line.user::before {
+  content: '你：';
+  opacity: 0.6;
+}
+
+.chat-line.assistant::before {
+  content: '红莉栖：';
+  color: var(--accent);
+}
+
+.chat-line.error {
+  color: #ff8f7f;
+}
+
+.chat-line.pending::after {
+  content: '▍';
+  animation: blink-cursor 1s steps(2) infinite;
+}
+
+.chat-row {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 75, 67, 0.35);
+  background: rgba(12, 10, 10, 0.9);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
+.chat-input:focus {
+  border-color: rgba(185, 75, 67, 0.8);
+}
+
+.chat-send {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 75, 67, 0.5);
+  background: linear-gradient(160deg, #a8413a, #7a2f29);
+  color: #fff4ec;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@keyframes blink-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+
 /* ---------------- UI ---------------- */
 
 .hud {

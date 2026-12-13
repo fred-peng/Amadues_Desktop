@@ -7,6 +7,9 @@ let win: BrowserWindow | null = null
 let ignoring = true
 let quitting = false
 let drag: { cx: number; cy: number; wx: number; wy: number } | null = null
+/** 聊天面板展开时窗口额外增加的高度 */
+let chatExtra = 0
+const CHAT_PANEL_HEIGHT = 132
 
 export function getWin(): BrowserWindow | null {
   return win
@@ -209,7 +212,7 @@ export function notifyModelChanged(id: string | null): void {
 export function fitWindow(size: { width: number; height: number }): void {
   if (!win) return
   const w = Math.max(120, Math.round(size.width))
-  const h = Math.max(120, Math.round(size.height))
+  const h = Math.max(120, Math.round(size.height)) + chatExtra
   const b = win.getBounds()
   const area = screen.getDisplayMatching(b).workArea
   const cx = b.x + b.width / 2
@@ -223,6 +226,18 @@ export function fitWindow(size: { width: number; height: number }): void {
 
   win.setBounds({ x, y, width: w, height: h })
   log('info', '窗口已按模型尺寸调整', { x, y, width: w, height: h })
+}
+
+/** 展开/收起聊天面板：向上加高，底边保持不动 */
+export function setChatMode(on: boolean): void {
+  if (!win) return
+  const target = on ? CHAT_PANEL_HEIGHT : 0
+  if (target === chatExtra) return
+  const delta = target - chatExtra
+  chatExtra = target
+  const b = win.getBounds()
+  win.setBounds({ x: b.x, y: b.y - delta, width: b.width, height: b.height + delta })
+  log('info', '聊天面板', { open: on, height: b.height + delta })
 }
 
 export function showAndFocus(): void {

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AmadeusApi, AppConfig, AssetsInfo } from '../shared/api'
+import type { AmadeusApi, AppConfig, AssetsInfo, ChatMessage } from '../shared/api'
 
 const api: AmadeusApi = {
   setIgnoreMouse: (ignore: boolean) => ipcRenderer.send('window:ignore-mouse', ignore),
@@ -7,6 +7,7 @@ const api: AmadeusApi = {
   dragMove: (x: number, y: number) => ipcRenderer.send('window:drag-move', { x, y }),
   dragEnd: () => ipcRenderer.send('window:drag-end'),
   fitWindow: (size) => ipcRenderer.send('window:fit', size),
+  setChatMode: (on) => ipcRenderer.send('window:chat-mode', on),
   getConfig: () => ipcRenderer.invoke('config:get') as Promise<AppConfig>,
   setConfig: (patch: Partial<AppConfig>) =>
     ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>,
@@ -14,7 +15,20 @@ const api: AmadeusApi = {
   onModelChanged: (cb: (id: string | null) => void) => {
     ipcRenderer.on('model:changed', (_e, id: string | null) => cb(id))
   },
-  log: (level, message) => ipcRenderer.send('renderer:log', level, message)
+  log: (level, message) => ipcRenderer.send('renderer:log', level, message),
+
+  chatSend: (text: string) => ipcRenderer.send('chat:send', text),
+  chatCancel: () => ipcRenderer.send('chat:cancel'),
+  chatHistory: () => ipcRenderer.invoke('chat:history') as Promise<ChatMessage[]>,
+  onChatDelta: (cb: (text: string) => void) => {
+    ipcRenderer.on('chat:delta', (_e, text: string) => cb(text))
+  },
+  onChatDone: (cb: (text: string) => void) => {
+    ipcRenderer.on('chat:done', (_e, text: string) => cb(text))
+  },
+  onChatError: (cb: (message: string) => void) => {
+    ipcRenderer.on('chat:error', (_e, message: string) => cb(message))
+  }
 }
 
 contextBridge.exposeInMainWorld('amadeus', api)

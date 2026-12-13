@@ -1,5 +1,14 @@
 /** 主进程与渲染进程共享的类型契约（唯一事实来源） */
 
+export interface LlmConfig {
+  baseUrl: string
+  model: string
+  /** 主进程保存；下发给渲染进程时会被抹掉 */
+  apiKey: string
+  temperature: number
+  maxTokens: number
+}
+
 export interface AppConfig {
   version: number
   window: {
@@ -11,9 +20,15 @@ export interface AppConfig {
   alwaysOnTop: boolean
   /** 选中的 Live2D 模型 id；null 表示用清单里的 default */
   modelId: string | null
+  llm: LlmConfig
 }
 
 export type LogLevel = 'info' | 'warn' | 'error'
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
 
 /** 清单里的一个模型，available 表示文件是否真的存在 */
 export interface AssetModel {
@@ -48,6 +63,8 @@ export interface AmadeusApi {
   dragEnd: () => void
   /** 按模型实际尺寸调整窗口 */
   fitWindow: (size: { width: number; height: number }) => void
+  /** 展开/收起聊天面板时给窗口加高 */
+  setChatMode: (on: boolean) => void
   getConfig: () => Promise<AppConfig>
   setConfig: (patch: Partial<AppConfig>) => Promise<AppConfig>
   /** 读取模型清单与运行时可用性 */
@@ -55,4 +72,14 @@ export interface AmadeusApi {
   /** 主进程切换模型后通知渲染进程重新加载 */
   onModelChanged: (cb: (id: string | null) => void) => void
   log: (level: LogLevel, message: string) => void
+
+  // ---- 对话 ----
+  chatSend: (text: string) => void
+  chatCancel: () => void
+  chatHistory: () => Promise<ChatMessage[]>
+  /** 流式增量 */
+  onChatDelta: (cb: (text: string) => void) => void
+  /** 一轮结束，返回完整文本 */
+  onChatDone: (cb: (text: string) => void) => void
+  onChatError: (cb: (message: string) => void) => void
 }

@@ -8,16 +8,25 @@ const card = document.getElementById('character') as HTMLDivElement
 const cardName = document.getElementById('card-name') as HTMLDivElement
 const cardSub = document.getElementById('card-sub') as HTMLDivElement
 const hud = document.getElementById('hud') as HTMLDivElement
-const bubble = document.getElementById('bubble') as HTMLDivElement
+
+const chat = document.getElementById('chat') as HTMLDivElement
+const chatLog = document.getElementById('chat-log') as HTMLDivElement
+const chatInput = document.getElementById('chat-input') as HTMLInputElement
+const chatSend = document.getElementById('chat-send') as HTMLButtonElement
 
 let canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 
 let ignoring = true
 let dragging = false
+let dragMoved = false
 let debug = false
-let bubbleTimer: number | undefined
+let chatOpen = false
+let streaming = false
+let streamingEl: HTMLDivElement | null = null
+
 let lastX = 0
 let lastY = 0
+const dragStartScreen = { x: 0, y: 0 }
 
 let frames = 0
 let lastFpsAt = performance.now()
@@ -25,12 +34,22 @@ let fps = 0
 
 // ---------------- 命中测试 ----------------
 
+function elementAt(x: number, y: number): Element | null {
+  return document.elementFromPoint(x, y)
+}
+
+function isOverChat(x: number, y: number): boolean {
+  const el = elementAt(x, y)
+  return el !== null && el.closest('#chat') !== null
+}
+
 function domHit(x: number, y: number): boolean {
-  const el = document.elementFromPoint(x, y)
+  const el = elementAt(x, y)
   return el !== null && el.closest('#character') !== null
 }
 
 function hitAt(x: number, y: number): boolean {
+  if (isOverChat(x, y)) return true
   return isMounted() ? hitModel(x, y) : domHit(x, y)
 }
 
@@ -53,13 +72,17 @@ window.addEventListener('mouseout', (e) => {
   if (e.relatedTarget === null) setIgnore(true)
 })
 
-// ---------------- 拖拽 ----------------
+// ---------------- 拖拽 / 单击 ----------------
 
 stage.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
+  if (isOverChat(e.clientX, e.clientY)) return
   if (!hitAt(e.clientX, e.clientY)) return
 
   dragging = true
+  dragMoved = false
+  dragStartScreen.x = e.screenX
+  dragStartScreen.y = e.screenY
   card.classList.add('dragging')
   stage.setPointerCapture(e.pointerId)
   api.dragStart(e.screenX, e.screenY)
@@ -68,6 +91,12 @@ stage.addEventListener('pointerdown', (e) => {
 
 stage.addEventListener('pointermove', (e) => {
   if (!dragging) return
+  if (
+    Math.abs(e.screenX - dragStartScreen.x) > 3 ||
+    Math.abs(e.screenY - dragStartScreen.y) > 3
+  ) {
+    dragMoved = true
+  }
   api.dragMove(e.screenX, e.screenY)
 })
 
@@ -81,41 +110,107 @@ function endDrag(e: PointerEvent): void {
     /* 指针已释放 */
   }
   api.dragEnd()
+  if (!dragMoved) openChat()
 }
 
 stage.addEventListener('pointerup', endDrag)
 stage.addEventListener('pointercancel', endDrag)
 
-// ---------------- 说话（占位） ----------------
+// ---------------- 对话 ----------------
 
-const LINES = [
-  '哼，这种事不用你说我也知道。',
-  '别用那种眼神看着我，我又不是实验品。',
-  'El Psy Kongroo——记下来了吗？',
-  '你刚才是不是走神了？',
-  '这个世界的分歧率，还不到 1%。'
-]
+function openChat(): void {
+  if (chatOpen) return
+  chatOpen = true
+  chat.hidden = false
+  api.setChatMode(true)
+  chatInput.focus()
+  renderHud()
+}
 
-stage.addEventListener('dblclick', (e) => {
-  if (!hitAt(e.clientX, e.clientY)) return
-  const line = LINES[Math.floor(Math.random() * LINES.length)]
-  bubble.textContent = line
-  bubble.hidden = false
-  api.log('info', `占位台词：${line}`)
-  window.clearTimeout(bubbleTimer)
-  bubbleTimer = window.setTimeout(() => {
-    bubble.hidden = true
-  }, 4200)
+function closeChat(): void {
+  if (!chatOpen) return
+  chatOpen = false
+  chat.hidden = true
+  api.setChatMode(false)
+  chatInput.blur()
+  renderHud()
+}
+
+function addLine(kind: 'user' | 'assistant' | 'error', text: string): HTMLDivElement {
+  const el = document.createElement('div')
+  el.className = `chat-line ${kind}`
+  el.textContent = text
+  chatLog.appendChild(el)
+  chatLog.scrollTop = chatLog.scrollHeight
+  return el
+}
+
+function setStreaming(on: boolean): void {
+  streaming = on
+  chatSend.disabled = on
+}
+
+function sendText(): void {
+  const text = chatInput.value.trim()
+  if (text.length === 0 || streaming) return
+  chatInput.value = ''
+  addLine('user', text)
+  streamingEl = addLine('assistant', '')
+  streamingEl.classList.add('pending')
+  setStreaming(true)
+  api.chatSend(text)
+}
+
+chatSend.addEventListener('click', () => sendText())
+
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    sendText()
+  }
 })
 
-// ---------------- 调试面板 ----------------
-
 window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'd') {
+  if (e.key === 'Escape') {
+    if (streaming) {
+      api.chatCancel()
+    } else {
+      closeChat()
+    }
+    return
+  }
+  if (e.key.toLowerCase() === 'd' && !chatOpen) {
     debug = !debug
     renderHud()
   }
 })
+
+api.onChatDelta((chunk) => {
+  if (!streamingEl) return
+  streamingEl.classList.remove('pending')
+  streamingEl.textContent += chunk
+  chatLog.scrollTop = chatLog.scrollHeight
+})
+
+api.onChatDone((full) => {
+  if (streamingEl) {
+    streamingEl.textContent = full
+    streamingEl.classList.remove('pending')
+    streamingEl = null
+  }
+  setStreaming(false)
+  chatLog.scrollTop = chatLog.scrollHeight
+})
+
+api.onChatError((message) => {
+  streamingEl?.remove()
+  streamingEl = null
+  addLine('error', message)
+  setStreaming(false)
+  api.log('error', `对话错误：${message}`)
+})
+
+// ---------------- 调试面板 ----------------
 
 function renderHud(): void {
   hud.hidden = !debug
@@ -123,12 +218,12 @@ function renderHud(): void {
   hud.textContent = [
     `穿透  : ${ignoring ? 'ON  (鼠标交还给桌面)' : 'OFF (窗口接管事件)'}`,
     `模型  : ${isMounted() ? '已加载' : '占位卡片'}`,
-    `拖拽  : ${dragging ? '进行中' : '—'}`,
+    `对话  : ${chatOpen ? '已展开' : '收起'}${streaming ? ' · 生成中' : ''}`,
     `FPS   : ${fps.toFixed(0)}`,
     `视口  : ${window.innerWidth} × ${window.innerHeight}`,
     `光标  : ${hitAt(lastX, lastY) ? '角色上' : '空白处'}`,
     '',
-    'D 关闭面板 · 双击角色说话'
+    'D 关闭面板 · 单击角色说话'
   ].join('\n')
 }
 
@@ -210,6 +305,14 @@ async function boot(): Promise<void> {
   )
 
   await loadModel(info, info.selectedId)
+
+  const history = await api.chatHistory().catch(() => [])
+  if (history.length > 0) {
+    for (const turn of history.slice(-6)) {
+      addLine(turn.role === 'user' ? 'user' : 'assistant', turn.content)
+    }
+    api.log('info', `回填了 ${Math.min(history.length, 6)} 条历史消息`)
+  }
 }
 
 api.onModelChanged((id) => {

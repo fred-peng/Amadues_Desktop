@@ -54,16 +54,31 @@ npm run typecheck
 
 启动后：
 
+- **单击角色**打开对话面板（Enter 发送，Esc 收起；生成中按 Esc 取消）
 - 角色默认在**主屏底部居中**，可拖动，位置会记住
 - 空白处**鼠标穿透**，不挡桌面图标；移到角色身上才接管点击
 - 按 `D` 打开调试面板（穿透状态 / FPS / 命中测试）
-- 双击角色说一句话（占位）
-- 托盘图标：显示收起、置顶开关、重置位置、打开日志/数据目录、退出
+- 托盘图标：角色模型切换、显示收起、置顶开关、重置位置、打开日志/数据目录、退出
 - 全局快捷键 `Ctrl+Alt+A` 显示/收起
 - `Alt+F4` 只会收进托盘，真正退出走托盘菜单
 
-日志与配置在**工作区的 `.data\`**（`logs/`、`config.json`），已加入 `.gitignore`，
+日志与配置在**工作区的 `.data\`**（`logs/`、`config.json`、`memory/`），已加入 `.gitignore`，
 不会写到 C 盘。可用环境变量 `AMADEUS_DATA_DIR` 覆盖。
+
+### 配置对话模型
+
+复制 `.env.example` 为 `.env`，填入 Key（任意 OpenAI 兼容接口）：
+
+```bash
+cp .env.example .env
+# AMADEUS_LLM_API_KEY=sk-...
+# 可选：AMADEUS_LLM_BASE_URL / AMADEUS_LLM_MODEL
+```
+
+也可以直接改 `.data/config.json` 的 `llm` 段。环境变量优先级更高。
+
+记忆存在 `.data/memory/amadeus-memory.json`：最近 20 轮作为上下文，
+每 6 轮用户发言后台整理一次「长期事实 + 一句话摘要」。
 
 ### 已知环境限制
 
