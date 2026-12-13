@@ -43,8 +43,9 @@ export async function speak(
     if (piece.kind === 'clip') {
       items.push({ kind: 'clip', clip: piece.clip })
     } else {
-      // 34 字以内：句子越长，零样本克隆越容易飘、尾音越糊
-      for (const sentence of splitSentences(piece.value, 34)) {
+      // 单段上限 56 字：太短会产生大量接缝、音色每次都要重抽；
+      // 太长又容易在后半句飘。56 是这两个问题的折中。
+      for (const sentence of splitSentences(piece.value, 56)) {
         items.push({ kind: 'tts', text: sentence })
       }
     }
