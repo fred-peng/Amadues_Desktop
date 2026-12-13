@@ -7,9 +7,26 @@ let win: BrowserWindow | null = null
 let ignoring = true
 let quitting = false
 let drag: { cx: number; cy: number; wx: number; wy: number } | null = null
-/** 聊天面板展开时窗口额外增加的高度 */
+/** 聊天面板展开时窗口额外增加的高度；0 表示收起 */
 let chatExtra = 0
-const CHAT_PANEL_HEIGHT = 132
+/** 面板展开时占的高度（可手动调整） */
+let chatHeight = 132
+/** 当前窗口应有的尺寸：所有 setBounds 都由它推导，绝不基于"当前高度"累加 */
+let expected: { width: number; height: number } | null = null
+/** 模型自身的尺寸，由渲染进程在加载完成后上报 */
+let modelSize: { width: number; height: number } | null = null
+
+export const CHAT_HEIGHT_MIN = 96
+export const CHAT_HEIGHT_MAX = 440
+
+function clampChat(h: number): number {
+  return Math.round(Math.min(CHAT_HEIGHT_MAX, Math.max(CHAT_HEIGHT_MIN, h)))
+}
+
+/** 启动时把上次保存的面板高度读进来 */
+export function initChatHeight(height: number): void {
+  chatHeight = clampChat(Number.isFinite(height) ? height : 132)
+}
 
 /** 关闭窗口时是否收进托盘（跟随配置，需要同步判断所以缓存一份） */
 let closeToTray = true
@@ -125,6 +142,24 @@ export async function createMainWindow(): Promise<BrowserWindow> {
     win = null
   })
 
+  // 窗口尺寸只允许由我们自己决定。拖动、系统吸附、DPI 切换都可能改尺寸，
+  // 这里发现不符就立刻还原——否则会像之前那样越拖越高。
+  win.on('resize', () => {
+    if (!win || !expected) return
+    const b = win.getBounds()
+    if (b.width === expected.width && b.height === expected.height) return
+    log('warn', '窗口被外部改变尺寸，已还原', {
+      actual: `${b.width}x${b.height}`,
+      expected: `${expected.width}x${expected.height}`
+    })
+    win.setBounds({
+      x: b.x,
+      y: b.y + b.height - expected.height,
+      width: expected.width,
+      height: expected.height
+    })
+  })
+
   win.webContents.on('render-process-gone', (_e, details) => {
     log('error', '渲染进程崩溃', details)
   })
@@ -221,36 +256,62 @@ export function notifyModelChanged(id: string | null): void {
   win.webContents.send('model:changed', id)
 }
 
-/** 按模型实际尺寸调整窗口，并以「底边中点」为锚点，避免角色跳位 */
+/** 按「模型尺寸 + 面板高度」重算窗口，并以底边为锚点，避免角色跳位 */
 export function fitWindow(size: { width: number; height: number }): void {
-  if (!win) return
-  const w = Math.max(120, Math.round(size.width))
-  const h = Math.max(120, Math.round(size.height)) + chatExtra
+  modelSize = {
+    width: Math.max(120, Math.round(size.width)),
+    height: Math.max(120, Math.round(size.height))
+  }
+  applyBounds()
+  if (expected) {
+    log('info', '窗口已按模型尺寸调整', { width: expected.width, height: expected.height })
+  }
+}
+
+function applyBounds(): void {
+  if (!win || !modelSize) return
+
+  const width = modelSize.width
+  const height = modelSize.height + chatExtra
+  expected = { width, height }
+
   const b = win.getBounds()
   const area = screen.getDisplayMatching(b).workArea
   const cx = b.x + b.width / 2
   const bottom = Math.min(b.y + b.height, area.y + area.height)
 
-  let x = Math.round(cx - w / 2)
-  let y = Math.round(bottom - h)
+  let x = Math.round(cx - width / 2)
+  let y = Math.round(bottom - height)
   // 至少留 100px 在屏幕内，避免整块跑到屏幕外拿不回来
-  x = Math.min(Math.max(x, area.x - w + 100), area.x + area.width - 100)
+  x = Math.min(Math.max(x, area.x - width + 100), area.x + area.width - 100)
   y = Math.min(Math.max(y, area.y), area.y + area.height - 100)
 
-  win.setBounds({ x, y, width: w, height: h })
-  log('info', '窗口已按模型尺寸调整', { x, y, width: w, height: h })
+  win.setBounds({ x, y, width, height })
 }
 
 /** 展开/收起聊天面板：向上加高，底边保持不动 */
 export function setChatMode(on: boolean): void {
-  if (!win) return
-  const target = on ? CHAT_PANEL_HEIGHT : 0
+  const target = on ? chatHeight : 0
   if (target === chatExtra) return
-  const delta = target - chatExtra
   chatExtra = target
-  const b = win.getBounds()
-  win.setBounds({ x: b.x, y: b.y - delta, width: b.width, height: b.height + delta })
-  log('info', '聊天面板', { open: on, height: b.height + delta })
+  applyBounds()
+  log('info', '聊天面板', { open: on, panelHeight: chatHeight, windowHeight: expected?.height })
+}
+
+/** 手动调整面板高度（渲染进程拖动分隔条时调用） */
+export function setChatHeight(height: number): number {
+  const next = clampChat(height)
+  if (next === chatHeight) return chatHeight
+  chatHeight = next
+  if (chatExtra > 0) {
+    chatExtra = next
+    applyBounds()
+  }
+  return chatHeight
+}
+
+export function getChatHeight(): number {
+  return chatHeight
 }
 
 export function showAndFocus(): void {

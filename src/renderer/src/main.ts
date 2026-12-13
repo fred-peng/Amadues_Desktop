@@ -3,13 +3,16 @@ import {
   destroyLive2D,
   hitTest as hitModel,
   isMounted,
-  layout,
+  layout as live2dLayout,
   mountLive2D,
   setExpression
 } from './live2d'
 import { enqueue as enqueueSpeech, isPlaying as isSpeaking, stop as stopSpeech } from './player'
 
 const api = window.amadeus
+
+const CHAT_MIN = 96
+const CHAT_MAX = 440
 
 const stage = document.getElementById('stage') as HTMLDivElement
 const card = document.getElementById('character') as HTMLDivElement
@@ -21,6 +24,7 @@ const chat = document.getElementById('chat') as HTMLDivElement
 const chatLog = document.getElementById('chat-log') as HTMLDivElement
 const chatInput = document.getElementById('chat-input') as HTMLInputElement
 const chatSend = document.getElementById('chat-send') as HTMLButtonElement
+const chatResize = document.getElementById('chat-resize') as HTMLDivElement
 
 let canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 
@@ -32,6 +36,8 @@ let chatOpen = false
 let streaming = false
 let streamingEl: HTMLDivElement | null = null
 let perfOn = false
+/** 面板高度（px），与主进程的窗口尺寸保持一致 */
+let chatHeight = 132
 
 let lastX = 0
 let lastY = 0
@@ -136,9 +142,16 @@ function openChat(): void {
   if (chatOpen) return
   chatOpen = true
   chat.hidden = false
+  chat.style.height = `${chatHeight}px`
   api.setChatMode(true)
+  relayout()
   chatInput.focus()
   renderHud()
+}
+
+/** 按当前状态重新摆放模型（面板展开时把角色抬到面板之上） */
+function relayout(): void {
+  live2dLayout(chatOpen ? chatHeight : 0)
 }
 
 /** 打断并记录本地耗时（只有开了性能计时才写日志） */
@@ -154,9 +167,52 @@ function closeChat(): void {
   chatOpen = false
   chat.hidden = true
   api.setChatMode(false)
+  relayout()
   chatInput.blur()
   renderHud()
 }
+
+// ---------------- 面板高度调整 ----------------
+
+let resizingChat = false
+let resizeStartY = 0
+let resizeStartH = 0
+
+chatResize.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  resizingChat = true
+  resizeStartY = e.screenY
+  resizeStartH = chatHeight
+  chatResize.setPointerCapture(e.pointerId)
+  chat.classList.add('resizing')
+})
+
+chatResize.addEventListener('pointermove', (e) => {
+  if (!resizingChat) return
+  e.stopPropagation()
+  // 往上拖 = 变高
+  const next = Math.round(
+    Math.min(CHAT_MAX, Math.max(CHAT_MIN, resizeStartH - (e.screenY - resizeStartY)))
+  )
+  if (next === chatHeight) return
+  chatHeight = next
+  chat.style.height = `${chatHeight}px`
+  api.setChatHeight(chatHeight)
+  relayout()
+})
+
+function endResize(e: PointerEvent): void {
+  if (!resizingChat) return
+  resizingChat = false
+  chatResize.releasePointerCapture?.(e.pointerId)
+  chat.classList.remove('resizing')
+  void api.setConfig({ chat: { height: chatHeight } })
+  api.log('info', `面板高度已保存：${chatHeight}px`)
+}
+
+chatResize.addEventListener('pointerup', endResize)
+chatResize.addEventListener('pointercancel', endResize)
 
 function addLine(kind: 'user' | 'assistant' | 'error', text: string): HTMLDivElement {
   const el = document.createElement('div')
@@ -324,7 +380,7 @@ async function loadModel(info: AssetsInfo, wantedId: string | null): Promise<voi
     el.style.display = 'block'
     card.hidden = true
     api.fitWindow(size)
-    layout()
+    relayout()
     api.log('info', `模型已加载：${model.name} ${size.width}×${size.height}`)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -340,6 +396,10 @@ async function boot(): Promise<void> {
 
   const cfg = await api.getConfig().catch(() => null)
   perfOn = cfg?.debug?.perf === true
+  if (cfg?.chat?.height) {
+    chatHeight = Math.min(CHAT_MAX, Math.max(CHAT_MIN, cfg.chat.height))
+    chat.style.height = `${chatHeight}px`
+  }
 
   const info: AssetsInfo | null = await api.getAssets().catch((e: unknown) => {
     showCard('资源检查失败', String(e))
@@ -370,7 +430,7 @@ api.onModelChanged((id) => {
 })
 
 window.addEventListener('resize', () => {
-  layout()
+  relayout()
   renderHud()
 })
 

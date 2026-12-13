@@ -60,6 +60,7 @@ export interface AppConfig {
   tts: TtsConfig
   debug: DebugConfig
   behavior: BehaviorConfig
+  chat: { height: number }
 }
 
 export interface SpeechAudioChunk {
@@ -167,6 +168,8 @@ export interface AmadeusApi {
   fitWindow: (size: { width: number; height: number }) => void
   /** 展开/收起聊天面板时给窗口加高 */
   setChatMode: (on: boolean) => void
+  /** 手动调整面板高度（px），主进程会同步改窗口 */
+  setChatHeight: (height: number) => void
   getConfig: () => Promise<AppConfig>
   setConfig: (patch: Partial<AppConfig>) => Promise<AppConfig>
   /** 读取模型清单与运行时可用性 */

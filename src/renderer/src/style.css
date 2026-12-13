@@ -119,16 +119,41 @@ body {
   left: 8px;
   right: 8px;
   bottom: 8px;
+  /* 高度由 JS 按配置写入，这里只给个兜底 */
   height: 116px;
+  min-height: 72px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 10px;
+  padding-top: 12px;
   border-radius: 14px;
   background: rgba(20, 16, 16, 0.86);
   border: 1px solid rgba(185, 75, 67, 0.45);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(8px);
+}
+
+/* 顶部拖拽条：手动调整面板高度 */
+.chat-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 9px;
+  cursor: ns-resize;
+  border-radius: 14px 14px 0 0;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.chat-resize:hover,
+.chat.resizing .chat-resize {
+  background: rgba(185, 75, 67, 0.55);
+}
+
+.chat.resizing {
+  cursor: ns-resize;
 }
 
 .chat-log {

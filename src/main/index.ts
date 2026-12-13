@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   createMainWindow,
+  initChatHeight,
   setCloseToTray,
   setQuitting,
   showAndFocus
@@ -91,6 +92,7 @@ if (!app.requestSingleInstanceLock()) {
 
       // 行为项：关闭窗口的语义 + 开机自启（只在和系统状态不一致时写一次）
       setCloseToTray(config.behavior.closeToTray)
+      initChatHeight(config.chat.height)
       if (config.behavior.autoLaunch !== autoLaunchEffective()) {
         applyAutoLaunch(config.behavior.autoLaunch)
       }

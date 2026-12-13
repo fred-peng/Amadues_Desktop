@@ -37,6 +37,9 @@ const DEFAULT_CONFIG: AppConfig = {
     autoLaunch: false,
     closeToTray: true,
     globalShortcut: 'CommandOrControl+Alt+A'
+  },
+  chat: {
+    height: 132
   }
 }
 
@@ -58,7 +61,8 @@ export async function loadConfig(): Promise<AppConfig> {
       llm: { ...DEFAULT_CONFIG.llm, ...(parsed.llm ?? {}) },
       tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) },
       debug: { ...DEFAULT_CONFIG.debug, ...(parsed.debug ?? {}) },
-      behavior: { ...DEFAULT_CONFIG.behavior, ...(parsed.behavior ?? {}) }
+      behavior: { ...DEFAULT_CONFIG.behavior, ...(parsed.behavior ?? {}) },
+      chat: { ...DEFAULT_CONFIG.chat, ...(parsed.chat ?? {}) }
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值
@@ -77,7 +81,8 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
     llm: { ...cur.llm, ...(patch.llm ?? {}) },
     tts: { ...cur.tts, ...(patch.tts ?? {}) },
     debug: { ...cur.debug, ...(patch.debug ?? {}) },
-    behavior: { ...cur.behavior, ...(patch.behavior ?? {}) }
+    behavior: { ...cur.behavior, ...(patch.behavior ?? {}) },
+    chat: { ...cur.chat, ...(patch.chat ?? {}) }
   }
   cache = next
   const p = configPath()

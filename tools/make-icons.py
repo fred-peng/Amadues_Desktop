@@ -6,6 +6,9 @@
 
 from pathlib import Path
 
+import base64
+import io
+
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,8 +80,17 @@ def main() -> None:
     ico = OUT_DIR / "icon.ico"
     canvas.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
+    # 托盘图标：从 1024 缩到 64 再交给 Electron 缩到 16，比直接 1024→16 清楚
+    tray = canvas.resize((64, 64), Image.LANCZOS)
+    buf = io.BytesIO()
+    tray.save(buf, format="PNG", optimize=True)
+    tray_b64 = ROOT / "src" / "main" / "assets" / "tray-icon.b64"
+    tray_b64.parent.mkdir(parents=True, exist_ok=True)
+    tray_b64.write_text(base64.b64encode(buf.getvalue()).decode("ascii"), encoding="ascii")
+
     print(f"icon.png {png.stat().st_size // 1024} KB")
     print(f"icon.ico {ico.stat().st_size // 1024} KB")
+    print(f"tray-icon.b64 {tray_b64.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

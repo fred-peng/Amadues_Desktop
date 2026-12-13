@@ -9,6 +9,7 @@ import {
   getWin,
   isIgnoringMouse,
   notifyModelChanged,
+  setChatHeight,
   setChatMode,
   setCloseToTray,
   setIgnoreMouse
@@ -217,6 +218,10 @@ export function registerIpc(): void {
 
   ipcMain.on('window:chat-mode', (_e, on: boolean) => {
     setChatMode(Boolean(on))
+  })
+
+  ipcMain.on('window:chat-height', (_e, height: number) => {
+    if (typeof height === 'number' && Number.isFinite(height)) setChatHeight(height)
   })
 
   ipcMain.handle('assets:info', async () => resolveAssets(await loadConfig()))

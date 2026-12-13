@@ -55,13 +55,16 @@ export function isMounted(): boolean {
 }
 
 /** 把模型钉在窗口底部居中 */
-export function layout(): void {
+/**
+ * 重新布局：模型以「底边中点」贴合窗口，bottomInset 用来把角色抬到聊天面板之上。
+ */
+export function layout(bottomInset = 0): void {
   if (!app || !model) return
   const w = window.innerWidth
   const h = window.innerHeight
   app.renderer.resize(w, h)
   model.x = w / 2
-  model.y = h
+  model.y = h - bottomInset
 }
 
 export async function mountLive2D(
