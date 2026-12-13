@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron'
 import type { AppConfig } from '../shared/api'
 import { saveConfig } from './config'
 import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
+import { splitSentences } from './format'
 import { log } from './logger'
 
 /**
@@ -14,37 +15,6 @@ import { log } from './logger'
 let session = 0
 let running = false
 
-/** 按中文标点切句，并限制单句长度 */
-export function splitSentences(text: string, maxLen = 48): string[] {
-  const normalized = text.replace(/\r/g, '').trim()
-  if (normalized.length === 0) return []
-
-  const rough = normalized
-    .split(/(?<=[。！？!?；;…\n])/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-
-  const out: string[] = []
-  for (const part of rough) {
-    if (part.length <= maxLen) {
-      out.push(part)
-      continue
-    }
-    let rest = part
-    while (rest.length > maxLen) {
-      let cut = -1
-      for (const sep of ['，', ',', '、', ' ']) {
-        const idx = rest.lastIndexOf(sep, maxLen)
-        if (idx > cut) cut = idx
-      }
-      if (cut <= 0) cut = maxLen
-      out.push(rest.slice(0, cut + 1).trim())
-      rest = rest.slice(cut + 1).trim()
-    }
-    if (rest.length > 0) out.push(rest)
-  }
-  return out
-}
 
 export function stopSpeaking(): void {
   session += 1

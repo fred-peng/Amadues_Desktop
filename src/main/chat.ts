@@ -4,6 +4,7 @@ import { streamChat } from './llm'
 import { PERSONA_BASE } from './persona'
 import { appendTurn, buildMessages, consolidate, recentMessages } from './memory'
 import { speak, stopSpeaking } from './speech'
+import { normalizeSpeech, parseReply, streamDisplay } from './format'
 import { log } from './logger'
 import type { ChatMessage } from '../shared/api'
 
@@ -49,10 +50,12 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
 
   const controller = new AbortController()
   active = controller
-  let full = ''
+
+  let rawReply = ''
+  let sentChars = 0
 
   try {
-    full = await streamChat({
+    await streamChat({
       baseUrl: llm.baseUrl,
       apiKey: llm.apiKey,
       model: llm.model,
@@ -60,21 +63,34 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
       maxTokens: llm.maxTokens,
       messages,
       signal: controller.signal,
-      onDelta: (chunk) => send('chat:delta', chunk)
+      onDelta: (chunk) => {
+        rawReply += chunk
+        // 只把 <zh> 的部分吐给界面，且只发新增的那一截
+        const display = streamDisplay(rawReply)
+        if (display.length > sentChars) {
+          send('chat:delta', display.slice(sentChars))
+          sentChars = display.length
+        }
+      }
     })
 
-    const answer = full.trim()
-    if (answer.length === 0) {
+    const { display, speech } = parseReply(rawReply)
+    const shown = display.trim()
+    if (shown.length === 0) {
       send('chat:error', '模型没有返回内容')
       return
     }
 
-    await appendTurn('assistant', answer)
-    send('chat:done', answer)
-    log('info', '对话完成', { chars: answer.length })
+    await appendTurn('assistant', shown)
+    send('chat:done', shown)
+    log('info', '对话完成', { chars: shown.length, speechChars: speech.length })
 
-    // 说完再朗读；TTS 失败只影响声音，不影响文字
-    void speak(win, answer, config)
+    const spoken = normalizeSpeech(speech)
+    if (spoken.length === 0) {
+      log('warn', '模型没有按双轨格式输出，本轮不朗读')
+    } else {
+      void speak(win, spoken, config)
+    }
 
     // 后台整理记忆，不阻塞这一轮
     void consolidate(llm)
