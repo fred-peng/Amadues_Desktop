@@ -155,6 +155,38 @@ AMADEUS_SILICONFLOW_API_KEY=sk-...
 - DSH 会给子进程注入 `ELECTRON_RUN_AS_NODE=1`，这会让 Electron 退化成纯 Node 运行（`electron.app` 为 undefined）。若在 DSH 终端里调试，先 `Remove-Item Env:ELECTRON_RUN_AS_NODE`。
 - 在受限环境里可用 `--no-sandbox` 让 Chromium 起来，但正常桌面环境**不要**加这个参数。
 
+## 打包（B6）
+
+```bash
+npm run dist:portable   # 单文件 portable（推荐，双击即用）
+npm run dist:zip        # 免安装 zip
+npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
+```
+
+产物在 `dist/`。
+
+### 必须知道的四件事
+
+1. **安装包不含 `assets/`**。模型、参考音频、台词片段都受版权限制且体积大，
+   需要手动放到 **exe 同级的 `assets/`** 目录：
+
+   ```
+   Amadeus 0.1.0.exe
+   assets/
+     live2d/   runtime/   voice/   clips/
+   ```
+
+   portable 版会读 `PORTABLE_EXECUTABLE_DIR`，所以 assets 要和 exe 放在同一层。
+
+2. **打包版的数据目录是 `%APPDATA%\Amadeus`**，与开发时用的 `.data/` 相互独立。
+   首次运行请在托盘 → 设置里填 API Key；也可以把 `.data/config.json` 复制过去。
+
+3. **未签名**。首次运行会有 SmartScreen 提示，选「更多信息 → 仍要运行」。
+
+4. **`npm run dist`（NSIS）在受限或非交互环境里会失败**：electron-builder 需要
+   静默执行一次刚生成的安装包来提取卸载程序，这一步在无 UAC 交互的会话里会
+   卡住或返回错码。用 `dist:portable` / `dist:zip` 可以绕开。
+
 ## 目录结构
 
 ```

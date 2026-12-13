@@ -1,0 +1,42 @@
+appId: com.amadeus.desktop
+productName: Amadeus
+copyright: 个人自用同人项目，角色版权归 MAGES./Nitroplus
+
+directories:
+  buildResources: build
+  output: dist
+
+# 只打包构建产物：渲染层依赖已被 vite 打进 out/，不需要 runtime node_modules
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+
+asar: true
+npmRebuild: false
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  icon: build/icon.ico
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Amadeus
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico

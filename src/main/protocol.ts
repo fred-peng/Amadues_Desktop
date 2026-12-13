@@ -1,6 +1,6 @@
 import { app, protocol } from 'electron'
 import { existsSync, promises as fs } from 'node:fs'
-import { extname, join, resolve, sep } from 'node:path'
+import { dirname, extname, join, resolve, sep } from 'node:path'
 import { log } from './logger'
 
 /**
@@ -27,10 +27,23 @@ const MIME: Record<string, string> = {
   '.ogg': 'audio/ogg'
 }
 
-/** 资源根：优先 AMADEUS_ASSETS_DIR，其次应用目录下的 assets（开发模式） */
+/**
+ * 资源根：
+ * 1. 环境变量 AMADEUS_ASSETS_DIR（启动器与开发环境用）
+ * 2. 打包后：exe 同级的 assets/；portable 版要用 PORTABLE_EXECUTABLE_DIR
+ *    （portable 会先解压到临时目录再运行，exe 路径不在用户目录里）
+ * 3. 开发模式：应用目录下的 assets/
+ */
 export function assetsRoot(): string {
   const fromEnv = process.env['AMADEUS_ASSETS_DIR']
   if (fromEnv && fromEnv.length > 0) return resolve(fromEnv)
+
+  if (app.isPackaged) {
+    const portableDir = process.env['PORTABLE_EXECUTABLE_DIR']
+    if (portableDir && portableDir.length > 0) return resolve(portableDir, 'assets')
+    return resolve(dirname(app.getPath('exe')), 'assets')
+  }
+
   return resolve(app.getAppPath(), 'assets')
 }
 
