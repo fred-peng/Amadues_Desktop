@@ -51,15 +51,27 @@ function applyView(v: SettingsView): void {
     ? '音色：已克隆'
     : '音色：未克隆（首次朗读会自动上传参考音频）'
 
-  autoLaunch.checked = v.behavior.autoLaunch
-  closeToTray.checked = v.behavior.closeToTray
-  shortcutInput.value = v.behavior.globalShortcut
+  // 主进程可能是旧版本（没重启），这里给默认值，避免整页报错
+  const behavior = v.behavior ?? {
+    autoLaunch: false,
+    closeToTray: true,
+    globalShortcut: ''
+  }
+  autoLaunch.checked = behavior.autoLaunch === true
+  closeToTray.checked = behavior.closeToTray !== false
+  shortcutInput.value = behavior.globalShortcut ?? ''
 
-  const summary = v.memory.summary.length > 0 ? ` · ${v.memory.summary}` : ''
-  memoryInfo.textContent = `记忆：${v.memory.facts} 条长期事实 · ${v.memory.turns} 轮对话${summary}`
+  const memory = v.memory ?? { facts: [], turns: 0, summary: '' }
+  const facts = Array.isArray(memory.facts) ? memory.facts.length : 0
+  const summary = memory.summary && memory.summary.length > 0 ? ` · ${memory.summary}` : ''
+  memoryInfo.textContent = `记忆：${facts} 条长期事实 · ${memory.turns ?? 0} 轮对话${summary}`
 
-  pathData.textContent = v.paths.data
-  pathAssets.textContent = v.paths.assets
+  pathData.textContent = v.paths?.data ?? ''
+  pathAssets.textContent = v.paths?.assets ?? ''
+
+  if (v.behavior === undefined) {
+    setStatus('主进程仍是旧版本，请从托盘「退出」后重新启动，设置项才会完整生效', 'error')
+  }
 }
 
 async function load(): Promise<void> {

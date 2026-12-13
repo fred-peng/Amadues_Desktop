@@ -1,5 +1,6 @@
 import { app, globalShortcut, Menu } from 'electron'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   createMainWindow,
   setCloseToTray,
@@ -55,6 +56,21 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc()
     handleAssetsProtocol()
     await loadMemory()
+
+    // 记录 pid：启动器据此判断是否已有实例在跑（避免"新构建不生效"的困惑）
+    try {
+      const pidFile = join(app.getPath('userData'), 'instance.pid')
+      writeFileSync(pidFile, String(process.pid), 'utf8')
+      app.on('will-quit', () => {
+        try {
+          rmSync(pidFile, { force: true })
+        } catch {
+          /* ignore */
+        }
+      })
+    } catch (e) {
+      log('warn', '写入实例 pid 失败', e instanceof Error ? e.message : e)
+    }
 
     try {
       const config = await loadConfig()
