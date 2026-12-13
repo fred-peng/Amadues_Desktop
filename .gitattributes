@@ -1,0 +1,14 @@
+# 统一换行：仓库内一律 LF，Windows 脚本保持 CRLF
+* text=auto eol=lf
+
+*.ps1  text eol=crlf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.mp3  binary
+*.ogg  binary
+*.wav  binary

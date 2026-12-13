@@ -1,0 +1,32 @@
+# 依赖与产物
+node_modules/
+dist/
+out/
+build/
+release/
+.vite/
+*.tsbuildinfo
+
+# 第三方本地克隆（自带 .git，不属于本项目）
+vendor/
+
+# 本地环境与密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 运行数据与缓存
+tmp/
+.cache/
+logs/
+*.log
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
