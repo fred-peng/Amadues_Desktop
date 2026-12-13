@@ -82,11 +82,24 @@ export async function mountLive2D(
     `amadeus://assets/runtime/${cubism4 ? 'live2dcubismcore.min.js' : 'live2d.cubism2.min.js'}`
   )
 
+  // 运行时脚本必须在 window 上注册全局对象，缺了就是脚本没生效
+  const g = window as unknown as Record<string, unknown>
+  if (cubism4 && g['Live2DCubismCore'] === undefined) {
+    throw new Error('Cubism Core 未注册：脚本已加载但 window.Live2DCubismCore 不存在')
+  }
+  if (!cubism4 && g['Live2D'] === undefined) {
+    throw new Error('Cubism 2 运行时未注册：脚本已加载但 window.Live2D 不存在')
+  }
+
   const PIXI = await import('pixi.js')
-  // pixi-live2d-display 的 cubism4 分支会读取全局 PIXI
+  // pixi-live2d-display 的某些构建会读取全局 PIXI
   ;(window as unknown as { PIXI: unknown }).PIXI = PIXI
 
-  const pld = (await import('pixi-live2d-display')) as unknown as {
+  // 必须用专用入口：总入口会同时注册两套运行时，
+  // 加载 .model3.json 时会误走 Cubism 2 分支并报“找不到 Cubism 2 运行时”。
+  const pld = (cubism4
+    ? await import('pixi-live2d-display/cubism4')
+    : await import('pixi-live2d-display/cubism2')) as unknown as {
     Live2DModel: { from(src: string, opts?: Record<string, unknown>): Promise<L2DModel> }
   }
 
