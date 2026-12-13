@@ -22,6 +22,7 @@ tmp/
 .cache/
 logs/
 *.log
+launch-mode.txt
 
 # 系统与编辑器
 .DS_Store

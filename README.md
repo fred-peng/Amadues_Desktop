@@ -43,7 +43,13 @@ npm run build    # 构建到 out/
 npm run typecheck
 ```
 
-**最省事**：双击根目录的 `start.cmd`（会自动构建并启动，窗口会停住显示退出码与日志尾部）。
+**最省事**：双击根目录的 `start.cmd`。它会：
+
+1. 缺依赖/缺构建时自动补；
+2. 按 `默认沙箱 → --disable-gpu-sandbox → --no-sandbox → --no-sandbox --disable-gpu` 逐级尝试，直到能启动；
+3. 把成功的那一档写进 `launch-mode.txt`，下次直接复用；
+4. 结束时停住并打印退出码与日志尾部。
+
 启动失败时看根目录的 `launcher.log` 和 `%APPDATA%\amadeus-desktop\logs\`。
 
 启动后：
