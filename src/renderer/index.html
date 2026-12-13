@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amadeus</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div id="hud" class="hud" hidden></div>
+      <div id="bubble" class="bubble" hidden></div>
+
+      <div id="character" class="character" title="拖动移动 · 双击说话">
+        <div class="glow"></div>
+        <div class="figure">
+          <div class="torso"></div>
+          <div class="head">
+            <div class="eye left"></div>
+            <div class="eye right"></div>
+          </div>
+        </div>
+        <div class="scan"></div>
+      </div>
+
+      <div class="tag">B1 · 占位立绘（按 D 看调试面板）</div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,197 @@
+:root {
+  --accent: #b94b43;
+  --ink: #f0e6d8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  cursor: default;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+/* ---------------- 角色占位 ---------------- */
+
+.character {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 300px;
+  height: 470px;
+  transform: translateX(-50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.character.dragging {
+  cursor: grabbing;
+}
+
+.glow {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  width: 360px;
+  height: 360px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(185, 75, 67, 0.22),
+    rgba(185, 75, 67, 0.06) 45%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+.figure {
+  position: absolute;
+  inset: 0;
+  animation: breathe 4.2s ease-in-out infinite;
+  transform-origin: 50% 92%;
+  filter: drop-shadow(0 0 18px rgba(185, 75, 67, 0.25));
+}
+
+.torso {
+  position: absolute;
+  left: 50%;
+  top: 150px;
+  width: 196px;
+  height: 310px;
+  margin-left: -98px;
+  border-radius: 96px 96px 44px 44px;
+  background: linear-gradient(180deg, #5a2724 0%, #351a18 55%, #1b0e0d 100%);
+  box-shadow:
+    inset 0 0 40px rgba(255, 140, 120, 0.1),
+    inset 0 -30px 60px rgba(0, 0, 0, 0.55);
+}
+
+.head {
+  position: absolute;
+  left: 50%;
+  top: 52px;
+  width: 108px;
+  height: 112px;
+  margin-left: -54px;
+  border-radius: 52% 52% 46% 46%;
+  background: linear-gradient(165deg, #7a3230 0%, #4a201e 55%, #291211 100%);
+  box-shadow:
+    inset 0 0 26px rgba(255, 150, 130, 0.12),
+    0 0 26px rgba(185, 75, 67, 0.22);
+}
+
+.eye {
+  position: absolute;
+  top: 46px;
+  width: 15px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff3ea, #ffb9a8 55%, #b94b43 100%);
+  box-shadow: 0 0 12px rgba(255, 170, 150, 0.75);
+  animation: blink 5.4s infinite;
+}
+
+.eye.left {
+  left: 24px;
+}
+
+.eye.right {
+  right: 24px;
+}
+
+.scan {
+  position: absolute;
+  inset: 0;
+  border-radius: 120px;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 180, 160, 0.05) 0 1px,
+    transparent 1px 3px
+  );
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* ---------------- UI ---------------- */
+
+.hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 8px 10px;
+  font: 11px/1.6 Consolas, "Cascadia Mono", monospace;
+  color: #cfc7b8;
+  background: rgba(20, 16, 16, 0.72);
+  border: 1px solid rgba(185, 75, 67, 0.35);
+  border-radius: 8px;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 320px;
+  padding: 8px 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink);
+  background: rgba(32, 20, 20, 0.92);
+  border: 1px solid rgba(185, 75, 67, 0.5);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.tag {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: rgba(240, 230, 216, 0.35);
+  pointer-events: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.012) translateY(-3px);
+  }
+}
+
+@keyframes blink {
+  0%,
+  95.5%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.08);
+  }
+}
