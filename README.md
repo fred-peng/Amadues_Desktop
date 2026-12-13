@@ -80,6 +80,22 @@ cp .env.example .env
 记忆存在 `.data/memory/amadeus-memory.json`：最近 20 轮作为上下文，
 每 6 轮用户发言后台整理一次「长期事实 + 一句话摘要」。
 
+### 配置语音（B4）
+
+在 `.env` 里加 Fish Audio 的 Key：
+
+```bash
+AMADEUS_FISH_API_KEY=你的key
+# 可选：换音色 / 换模型
+# AMADEUS_TTS_REFERENCE_ID=...
+# AMADEUS_TTS_MODEL=s2.1-pro
+```
+
+**没有 Key 也能先验证链路**：把 `AMADEUS_TTS_PROVIDER=mock` 打开，
+她会用一段合成的"哔哔"声代替语音，但播放、口型、打断全部照常工作。
+
+说话时**点她一下**或按 `Esc` 可以立刻打断。
+
 ### 已知环境限制
 
 - **项目目录带「低完整性」标签时，Chromium 应用必崩**。本仓库所在的

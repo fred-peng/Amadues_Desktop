@@ -137,8 +137,7 @@ export async function mountLive2D(
 }
 
 /** 读取光标处像素的 alpha，决定是否接管鼠标 */
-export function hitTest(clientX: number, clientY: number): boolean {
-  if (!app || !model || !canvasEl) return false
+export function hitTest(clientX: number, clientY: number): boolean {  if (!app || !model || !canvasEl) return false
 
   const rect = canvasEl.getBoundingClientRect()
   if (
@@ -163,6 +162,29 @@ export function hitTest(clientX: number, clientY: number): boolean {
     return true
   }
   return buf[3] > 32
+}
+
+/** 口型：0~1。Cubism 4 用 ParamMouthOpenY，Cubism 2 用 PARAM_MOUTH_OPEN_Y */
+export function setMouthOpen(value: number): void {
+  if (!model) return
+  const v = Math.max(0, Math.min(1, value))
+  const core = (
+    model as unknown as {
+      internalModel?: { coreModel?: { setParameterValueById?: (id: string, val: number) => void } }
+    }
+  ).internalModel?.coreModel
+  if (!core || typeof core.setParameterValueById !== 'function') return
+
+  try {
+    core.setParameterValueById('ParamMouthOpenY', v)
+  } catch {
+    /* Cubism 2 用另一套 id，忽略 */
+  }
+  try {
+    core.setParameterValueById('PARAM_MOUTH_OPEN_Y', v)
+  } catch {
+    /* Cubism 4 没有这个 id，忽略 */
+  }
 }
 
 export function destroyLive2D(): void {

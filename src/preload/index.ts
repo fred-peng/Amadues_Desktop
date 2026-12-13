@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AmadeusApi, AppConfig, AssetsInfo, ChatMessage } from '../shared/api'
+import type {
+  AmadeusApi,
+  AppConfig,
+  AssetsInfo,
+  ChatMessage,
+  SpeechAudioChunk,
+  SpeechStartInfo
+} from '../shared/api'
 
 const api: AmadeusApi = {
   setIgnoreMouse: (ignore: boolean) => ipcRenderer.send('window:ignore-mouse', ignore),
@@ -28,6 +35,20 @@ const api: AmadeusApi = {
   },
   onChatError: (cb: (message: string) => void) => {
     ipcRenderer.on('chat:error', (_e, message: string) => cb(message))
+  },
+
+  speechStop: () => ipcRenderer.send('speech:stop'),
+  onSpeechStart: (cb: (info: SpeechStartInfo) => void) => {
+    ipcRenderer.on('speech:start', (_e, info: SpeechStartInfo) => cb(info))
+  },
+  onSpeechAudio: (cb: (chunk: SpeechAudioChunk) => void) => {
+    ipcRenderer.on('speech:audio', (_e, chunk: SpeechAudioChunk) => cb(chunk))
+  },
+  onSpeechEnd: (cb: () => void) => {
+    ipcRenderer.on('speech:end', () => cb())
+  },
+  onSpeechError: (cb: (message: string) => void) => {
+    ipcRenderer.on('speech:error', (_e, message: string) => cb(message))
   }
 }
 

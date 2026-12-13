@@ -1,0 +1,105 @@
+import type { BrowserWindow } from 'electron'
+import type { AppConfig } from '../shared/api'
+import { synthesize, ttsSettings } from './tts'
+import { log } from './logger'
+
+/**
+ * 把一段回复切句、逐句合成、推给渲染进程播放。
+ *
+ * 为什么逐句而不是整段：首句能在 1 秒内出声，整段要等好几秒。
+ * 取消通过递增 sessionId 实现——旧 session 的合成结果直接丢弃。
+ */
+
+let session = 0
+let running = false
+
+/** 按中文标点切句，并限制单句长度 */
+export function splitSentences(text: string, maxLen = 48): string[] {
+  const normalized = text.replace(/\r/g, '').trim()
+  if (normalized.length === 0) return []
+
+  const rough = normalized
+    .split(/(?<=[。！？!?；;…\n])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+
+  const out: string[] = []
+  for (const part of rough) {
+    if (part.length <= maxLen) {
+      out.push(part)
+      continue
+    }
+    // 太长就按逗号再拆，还不行就硬切
+    let rest = part
+    while (rest.length > maxLen) {
+      let cut = -1
+      for (const sep of ['，', ',', '、', ' ']) {
+        const idx = rest.lastIndexOf(sep, maxLen)
+        if (idx > cut) cut = idx
+      }
+      if (cut <= 0) cut = maxLen
+      out.push(rest.slice(0, cut + 1).trim())
+      rest = rest.slice(cut + 1).trim()
+    }
+    if (rest.length > 0) out.push(rest)
+  }
+  return out
+}
+
+export function stopSpeaking(): void {
+  session += 1
+  running = false
+}
+
+export async function speak(win: BrowserWindow, text: string, config: AppConfig): Promise<void> {
+  const settings = ttsSettings(config)
+  if (settings.provider === 'none') {
+    log('info', 'TTS 已禁用（provider=none）')
+    return
+  }
+
+  const sentences = splitSentences(text)
+  if (sentences.length === 0) return
+
+  stopSpeaking()
+  const mySession = session
+  running = true
+
+  const send = (channel: string, payload: unknown): void => {
+    if (!win.isDestroyed()) win.webContents.send(channel, payload)
+  }
+
+  send('speech:start', { total: sentences.length, provider: settings.provider })
+  log('info', '开始朗读', { sentences: sentences.length, provider: settings.provider })
+
+  for (let i = 0; i < sentences.length; i++) {
+    if (mySession !== session) return
+    const sentence = sentences[i]
+    try {
+      const audio = await synthesize(sentence, settings)
+      if (mySession !== session) return
+      if (!audio) continue
+      send('speech:audio', {
+        seq: i,
+        total: sentences.length,
+        mime: audio.mime,
+        data: audio.data.toString('base64')
+      })
+    } catch (e) {
+      if (mySession !== session) return
+      send('speech:error', e instanceof Error ? e.message : String(e))
+      running = false
+      return
+    }
+  }
+
+  if (mySession === session) {
+    send('speech:end', { total: sentences.length })
+    running = false
+    log('info', '朗读完成', { sentences: sentences.length })
+  }
+}
+
+export function isSpeaking(): boolean {
+  return running
+}

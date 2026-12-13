@@ -13,6 +13,7 @@ import {
 } from './window'
 import { resolveAssets } from './assets'
 import { cancelChat, chatHistory, sendUserMessage } from './chat'
+import { stopSpeaking } from './speech'
 import { log } from './logger'
 import type { AppConfig, LogLevel } from '../shared/api'
 
@@ -92,6 +93,11 @@ export function registerIpc(): void {
   ipcMain.on('chat:cancel', () => cancelChat())
 
   ipcMain.handle('chat:history', () => chatHistory())
+
+  ipcMain.on('speech:stop', () => {
+    stopSpeaking()
+    log('info', '朗读已停止')
+  })
 
   ipcMain.on('renderer:log', (_e, level: LogLevel, message: string) => {
     const safeLevel: LogLevel = level === 'error' || level === 'warn' ? level : 'info'

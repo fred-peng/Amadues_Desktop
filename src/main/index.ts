@@ -7,6 +7,7 @@ import { handleAssetsProtocol, registerAssetsScheme } from './protocol'
 import { initLogger, log } from './logger'
 import { loadConfig, llmApiKey } from './config'
 import { loadMemory } from './memory'
+import { ttsSettings } from './tts'
 
 const SHORTCUT = 'CommandOrControl+Alt+A'
 
@@ -56,6 +57,12 @@ if (!app.requestSingleInstanceLock()) {
         baseUrl: config.llm.baseUrl,
         model: config.llm.model,
         hasKey: llmApiKey(config).length > 0
+      })
+      log('info', '语音配置', {
+        provider: config.tts.provider,
+        model: config.tts.model,
+        referenceId: config.tts.referenceId,
+        hasKey: ttsSettings(config).apiKey.length > 0
       })
     } catch (e) {
       log('warn', '读取对话配置失败', e instanceof Error ? e.message : e)

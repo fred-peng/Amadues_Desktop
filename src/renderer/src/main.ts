@@ -1,5 +1,6 @@
 import type { AssetsInfo } from '../../shared/api'
 import { destroyLive2D, hitTest as hitModel, isMounted, layout, mountLive2D } from './live2d'
+import { enqueue as enqueueSpeech, isPlaying as isSpeaking, stop as stopSpeech } from './player'
 
 const api = window.amadeus
 
@@ -119,6 +120,13 @@ stage.addEventListener('pointercancel', endDrag)
 // ---------------- 对话 ----------------
 
 function openChat(): void {
+  // 正在说话时，点一下是"打断"，不是"打开对话"
+  if (isSpeaking()) {
+    stopSpeech()
+    api.speechStop()
+    api.log('info', '点击打断朗读')
+    return
+  }
   if (chatOpen) return
   chatOpen = true
   chat.hidden = false
@@ -174,6 +182,9 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (streaming) {
       api.chatCancel()
+    } else if (isSpeaking()) {
+      stopSpeech()
+      api.speechStop()
     } else {
       closeChat()
     }
@@ -210,6 +221,21 @@ api.onChatError((message) => {
   api.log('error', `对话错误：${message}`)
 })
 
+// ---------------- 语音 ----------------
+
+api.onSpeechStart((info) => {
+  api.log('info', `开始朗读：${info.total} 句（${info.provider}）`)
+})
+
+api.onSpeechAudio((chunk) => {
+  enqueueSpeech(chunk.mime, chunk.data)
+})
+
+api.onSpeechError((message) => {
+  if (chatOpen) addLine('error', `语音：${message}`)
+  api.log('error', `语音错误：${message}`)
+})
+
 // ---------------- 调试面板 ----------------
 
 function renderHud(): void {
@@ -219,6 +245,7 @@ function renderHud(): void {
     `穿透  : ${ignoring ? 'ON  (鼠标交还给桌面)' : 'OFF (窗口接管事件)'}`,
     `模型  : ${isMounted() ? '已加载' : '占位卡片'}`,
     `对话  : ${chatOpen ? '已展开' : '收起'}${streaming ? ' · 生成中' : ''}`,
+    `语音  : ${isSpeaking() ? '播放中' : '—'}`,
     `FPS   : ${fps.toFixed(0)}`,
     `视口  : ${window.innerWidth} × ${window.innerHeight}`,
     `光标  : ${hitAt(lastX, lastY) ? '角色上' : '空白处'}`,

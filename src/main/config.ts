@@ -16,6 +16,14 @@ const DEFAULT_CONFIG: AppConfig = {
     apiKey: '',
     temperature: 0.8,
     maxTokens: 400
+  },
+  tts: {
+    provider: 'fish',
+    fishApiKey: '',
+    // 社区里的红莉栖音色（未验证，可在 fish.audio 上换成自己喜欢的）
+    referenceId: 'b450b19370434173b121446057622e9b',
+    model: 's2.1-pro',
+    format: 'mp3'
   }
 }
 
@@ -34,7 +42,8 @@ export async function loadConfig(): Promise<AppConfig> {
       ...DEFAULT_CONFIG,
       ...parsed,
       window: { ...DEFAULT_CONFIG.window, ...(parsed.window ?? {}) },
-      llm: { ...DEFAULT_CONFIG.llm, ...(parsed.llm ?? {}) }
+      llm: { ...DEFAULT_CONFIG.llm, ...(parsed.llm ?? {}) },
+      tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) }
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值
@@ -50,7 +59,8 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
     ...cur,
     ...patch,
     window: { ...cur.window, ...(patch.window ?? {}) },
-    llm: { ...cur.llm, ...(patch.llm ?? {}) }
+    llm: { ...cur.llm, ...(patch.llm ?? {}) },
+    tts: { ...cur.tts, ...(patch.tts ?? {}) }
   }
   cache = next
   const p = configPath()
@@ -63,7 +73,11 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
 
 /** 下发到渲染进程前抹掉密钥 */
 export function redactConfig(config: AppConfig): AppConfig {
-  return { ...config, llm: { ...config.llm, apiKey: '' } }
+  return {
+    ...config,
+    llm: { ...config.llm, apiKey: '' },
+    tts: { ...config.tts, fishApiKey: '' }
+  }
 }
 
 export interface LlmSettings {

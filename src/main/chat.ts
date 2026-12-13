@@ -3,12 +3,14 @@ import { llmSettings, loadConfig } from './config'
 import { streamChat } from './llm'
 import { PERSONA_BASE } from './persona'
 import { appendTurn, buildMessages, consolidate, recentMessages } from './memory'
+import { speak, stopSpeaking } from './speech'
 import { log } from './logger'
 import type { ChatMessage } from '../shared/api'
 
 let active: AbortController | null = null
 
 export function cancelChat(): void {
+  stopSpeaking()
   if (!active) return
   active.abort()
   active = null
@@ -70,6 +72,9 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
     await appendTurn('assistant', answer)
     send('chat:done', answer)
     log('info', '对话完成', { chars: answer.length })
+
+    // 说完再朗读；TTS 失败只影响声音，不影响文字
+    void speak(win, answer, config)
 
     // 后台整理记忆，不阻塞这一轮
     void consolidate(llm)

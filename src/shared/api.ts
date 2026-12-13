@@ -9,6 +9,15 @@ export interface LlmConfig {
   maxTokens: number
 }
 
+export interface TtsConfig {
+  provider: 'fish' | 'mock' | 'none'
+  /** 主进程保存；下发渲染进程时会被抹掉 */
+  fishApiKey: string
+  referenceId: string
+  model: string
+  format: 'mp3' | 'wav'
+}
+
 export interface AppConfig {
   version: number
   window: {
@@ -21,6 +30,20 @@ export interface AppConfig {
   /** 选中的 Live2D 模型 id；null 表示用清单里的 default */
   modelId: string | null
   llm: LlmConfig
+  tts: TtsConfig
+}
+
+export interface SpeechAudioChunk {
+  seq: number
+  total: number
+  mime: string
+  /** base64 */
+  data: string
+}
+
+export interface SpeechStartInfo {
+  total: number
+  provider: string
 }
 
 export type LogLevel = 'info' | 'warn' | 'error'
@@ -82,4 +105,12 @@ export interface AmadeusApi {
   /** 一轮结束，返回完整文本 */
   onChatDone: (cb: (text: string) => void) => void
   onChatError: (cb: (message: string) => void) => void
+
+  // ---- 语音 ----
+  /** 立即停止朗读（并丢弃排队中的合成结果） */
+  speechStop: () => void
+  onSpeechStart: (cb: (info: SpeechStartInfo) => void) => void
+  onSpeechAudio: (cb: (chunk: SpeechAudioChunk) => void) => void
+  onSpeechEnd: (cb: () => void) => void
+  onSpeechError: (cb: (message: string) => void) => void
 }
