@@ -5,6 +5,7 @@ import { PERSONA_BASE } from './persona'
 import { appendTurn, buildMessages, consolidate, recentMessages } from './memory'
 import { speak, stopSpeaking } from './speech'
 import { normalizeSpeech, parseReply, streamDisplay } from './format'
+import { perfLog } from './perf'
 import { log } from './logger'
 import type { ChatMessage } from '../shared/api'
 
@@ -53,6 +54,8 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
 
   let rawReply = ''
   let sentChars = 0
+  const t0 = performance.now()
+  let firstTokenMs = 0
 
   try {
     await streamChat({
@@ -64,6 +67,7 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
       messages,
       signal: controller.signal,
       onDelta: (chunk) => {
+        if (firstTokenMs === 0) firstTokenMs = performance.now() - t0
         rawReply += chunk
         // 只把 <zh> 的部分吐给界面，且只发新增的那一截
         const display = streamDisplay(rawReply)
@@ -74,22 +78,25 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
       }
     })
 
-    const { display, speech } = parseReply(rawReply)
+    const { display, speech, emotion } = parseReply(rawReply)
     const shown = display.trim()
     if (shown.length === 0) {
       send('chat:error', '模型没有返回内容')
       return
     }
 
+    if (emotion.length > 0) send('chat:emotion', emotion)
+
     await appendTurn('assistant', shown)
     send('chat:done', shown)
-    log('info', '对话完成', { chars: shown.length, speechChars: speech.length })
+    log('info', '对话完成', { chars: shown.length, speechChars: speech.length, emotion })
+    perfLog('对话', { firstToken: firstTokenMs, total: performance.now() - t0 })
 
     const spoken = normalizeSpeech(speech)
     if (spoken.length === 0) {
       log('warn', '模型没有按双轨格式输出，本轮不朗读')
     } else {
-      void speak(win, spoken, config)
+      void speak(win, spoken, config, t0)
     }
 
     // 后台整理记忆，不阻塞这一轮

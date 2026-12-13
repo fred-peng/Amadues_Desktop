@@ -1,5 +1,12 @@
 import type { AssetsInfo } from '../../shared/api'
-import { destroyLive2D, hitTest as hitModel, isMounted, layout, mountLive2D } from './live2d'
+import {
+  destroyLive2D,
+  hitTest as hitModel,
+  isMounted,
+  layout,
+  mountLive2D,
+  setExpression
+} from './live2d'
 import { enqueue as enqueueSpeech, isPlaying as isSpeaking, stop as stopSpeech } from './player'
 
 const api = window.amadeus
@@ -24,6 +31,7 @@ let debug = false
 let chatOpen = false
 let streaming = false
 let streamingEl: HTMLDivElement | null = null
+let perfOn = false
 
 let lastX = 0
 let lastY = 0
@@ -122,9 +130,7 @@ stage.addEventListener('pointercancel', endDrag)
 function openChat(): void {
   // 正在说话时，点一下是"打断"，不是"打开对话"
   if (isSpeaking()) {
-    stopSpeech()
-    api.speechStop()
-    api.log('info', '点击打断朗读')
+    stopSpeechNow('click')
     return
   }
   if (chatOpen) return
@@ -133,6 +139,14 @@ function openChat(): void {
   api.setChatMode(true)
   chatInput.focus()
   renderHud()
+}
+
+/** 打断并记录本地耗时（只有开了性能计时才写日志） */
+function stopSpeechNow(reason: string): void {
+  const t = performance.now()
+  stopSpeech()
+  api.speechStop()
+  if (perfOn) api.log('info', `[perf] 打断(${reason}) ${Math.round(performance.now() - t)}ms`)
 }
 
 function closeChat(): void {
@@ -162,6 +176,7 @@ function sendText(): void {
   const text = chatInput.value.trim()
   if (text.length === 0 || streaming) return
   chatInput.value = ''
+  setExpression('neutral')
   addLine('user', text)
   streamingEl = addLine('assistant', '')
   streamingEl.classList.add('pending')
@@ -183,8 +198,7 @@ window.addEventListener('keydown', (e) => {
     if (streaming) {
       api.chatCancel()
     } else if (isSpeaking()) {
-      stopSpeech()
-      api.speechStop()
+      stopSpeechNow('esc')
     } else {
       closeChat()
     }
@@ -219,6 +233,11 @@ api.onChatError((message) => {
   addLine('error', message)
   setStreaming(false)
   api.log('error', `对话错误：${message}`)
+})
+
+api.onChatEmotion((emotion) => {
+  if (emotion.length === 0) return
+  if (setExpression(emotion)) api.log('info', `表情切换：${emotion}`)
 })
 
 // ---------------- 语音 ----------------
@@ -318,6 +337,9 @@ async function loadModel(info: AssetsInfo, wantedId: string | null): Promise<voi
 
 async function boot(): Promise<void> {
   api.setIgnoreMouse(true)
+
+  const cfg = await api.getConfig().catch(() => null)
+  perfOn = cfg?.debug?.perf === true
 
   const info: AssetsInfo | null = await api.getAssets().catch((e: unknown) => {
     showCard('资源检查失败', String(e))

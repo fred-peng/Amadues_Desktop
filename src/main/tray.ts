@@ -1,10 +1,11 @@
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import trayIconB64 from './assets/tray-icon.b64?raw'
 import { log, logPath } from './logger'
-import { loadConfig } from './config'
+import { loadConfig, saveConfig } from './config'
 import { resolveAssets } from './assets'
 import { selectModel } from './ipc'
 import { playRandomClip } from './speech'
+import { configurePerf } from './perf'
 import {
   getWin,
   resetPosition,
@@ -48,6 +49,16 @@ async function buildMenu(): Promise<Menu> {
       click: () => {
         const win = getWin()
         if (win) playRandomClip(win)
+      }
+    },
+    {
+      label: '性能计时（写日志）',
+      type: 'checkbox',
+      checked: config.debug.perf,
+      click: async (item): Promise<void> => {
+        await saveConfig({ debug: { perf: item.checked } })
+        configurePerf(item.checked)
+        await rebuildMenu()
       }
     },
     { type: 'separator' },

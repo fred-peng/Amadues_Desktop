@@ -8,6 +8,7 @@ import { initLogger, log } from './logger'
 import { loadConfig, llmApiKey } from './config'
 import { loadMemory } from './memory'
 import { ttsSettings } from './tts'
+import { configurePerf } from './perf'
 
 const SHORTCUT = 'CommandOrControl+Alt+A'
 
@@ -53,6 +54,7 @@ if (!app.requestSingleInstanceLock()) {
 
     try {
       const config = await loadConfig()
+      configurePerf(config.debug.perf || process.env['AMADEUS_PERF'] === '1')
       log('info', '对话配置', {
         baseUrl: config.llm.baseUrl,
         model: config.llm.model,

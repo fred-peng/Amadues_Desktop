@@ -4,6 +4,7 @@ import { saveConfig } from './config'
 import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
 import { matchClip, randomClip, readClip, type Clip } from './clips'
 import { splitSentences } from './format'
+import { perfLog } from './perf'
 import { log } from './logger'
 
 /**
@@ -22,7 +23,13 @@ export function stopSpeaking(): void {
   running = false
 }
 
-export async function speak(win: BrowserWindow, text: string, config: AppConfig): Promise<void> {
+export async function speak(
+  win: BrowserWindow,
+  text: string,
+  config: AppConfig,
+  /** 本轮对话开始的时刻，用于算首段音频延迟 */
+  t0 = performance.now()
+): Promise<void> {
   const settings = ttsSettings(config)
   if (settings.provider === 'none') {
     log('info', 'TTS 已禁用（provider=none）')
@@ -60,6 +67,15 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
   send('speech:start', { total: sentences.length, provider: settings.provider })
   log('info', '开始朗读', { sentences: sentences.length, provider: settings.provider })
 
+  let firstAudioLogged = false
+  const emit = (payload: unknown): void => {
+    send('speech:audio', payload)
+    if (!firstAudioLogged) {
+      firstAudioLogged = true
+      perfLog('首段音频', { sinceSend: performance.now() - t0 })
+    }
+  }
+
   for (let i = 0; i < sentences.length; i++) {
     if (mySession !== session) return
     const sentence = sentences[i]
@@ -69,7 +85,7 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
     if (clip) {
       const buf = readClip(clip)
       if (buf) {
-        send('speech:audio', {
+        emit({
           seq: i,
           total: sentences.length,
           mime: 'audio/wav',
@@ -84,7 +100,7 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
       const audio = await synthesize(sentence, settings, voice)
       if (mySession !== session) return
       if (!audio) continue
-      send('speech:audio', {
+      emit({
         seq: i,
         total: sentences.length,
         mime: audio.mime,
@@ -102,6 +118,7 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
     send('speech:end', { total: sentences.length })
     running = false
     log('info', '朗读完成', { sentences: sentences.length })
+    perfLog('朗读总耗时', { total: performance.now() - t0 })
   }
 }
 

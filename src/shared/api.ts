@@ -31,6 +31,11 @@ export interface TtsConfig {
   refTextPath: string
 }
 
+export interface DebugConfig {
+  /** 打开后日志里会记录首字/首段音频/打断耗时，平时关闭 */
+  perf: boolean
+}
+
 export interface AppConfig {
   version: number
   window: {
@@ -44,6 +49,7 @@ export interface AppConfig {
   modelId: string | null
   llm: LlmConfig
   tts: TtsConfig
+  debug: DebugConfig
 }
 
 export interface SpeechAudioChunk {
@@ -118,6 +124,8 @@ export interface AmadeusApi {
   /** 一轮结束，返回完整文本 */
   onChatDone: (cb: (text: string) => void) => void
   onChatError: (cb: (message: string) => void) => void
+  /** 本轮回答对应的表情名（模型自带 10 个之一） */
+  onChatEmotion: (cb: (emotion: string) => void) => void
 
   // ---- 语音 ----
   /** 立即停止朗读（并丢弃排队中的合成结果） */

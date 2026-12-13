@@ -101,6 +101,24 @@ AMADEUS_SILICONFLOW_API_KEY=sk-...
 
 说话时**点她一下**或按 `Esc` 可以立刻打断。
 
+### 表情与性能计时
+
+每次回答会带一个 `<emotion>`，映射到模型自带的 10 个表情
+（`anger / joy / neutral / sadness / shy / shy2 / smile1 / smile2 / surprise / unhappy`）。
+发新消息时会先回到 `neutral`。
+
+性能计时默认关闭，需要时打开（**托盘 → 性能计时（写日志）**，或设 `AMADEUS_PERF=1`），
+之后日志里会出现：
+
+```
+[perf] 对话 firstToken=xxxms total=xxxms
+[perf] 首段音频 sinceSend=xxxms
+[perf] 朗读总耗时 total=xxxms
+[perf] 打断(click) 2ms
+```
+
+平时这些数字不会出现在日志里，也不会在界面上显示。
+
 ### 已知环境限制
 
 - **项目目录带「低完整性」标签时，Chromium 应用必崩**。本仓库所在的

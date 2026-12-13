@@ -28,6 +28,9 @@ const DEFAULT_CONFIG: AppConfig = {
     siliconflowVoice: '',
     refAudioPath: '',
     refTextPath: ''
+  },
+  debug: {
+    perf: false
   }
 }
 
@@ -47,7 +50,8 @@ export async function loadConfig(): Promise<AppConfig> {
       ...parsed,
       window: { ...DEFAULT_CONFIG.window, ...(parsed.window ?? {}) },
       llm: { ...DEFAULT_CONFIG.llm, ...(parsed.llm ?? {}) },
-      tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) }
+      tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) },
+      debug: { ...DEFAULT_CONFIG.debug, ...(parsed.debug ?? {}) }
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值
@@ -64,7 +68,8 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
     ...patch,
     window: { ...cur.window, ...(patch.window ?? {}) },
     llm: { ...cur.llm, ...(patch.llm ?? {}) },
-    tts: { ...cur.tts, ...(patch.tts ?? {}) }
+    tts: { ...cur.tts, ...(patch.tts ?? {}) },
+    debug: { ...cur.debug, ...(patch.debug ?? {}) }
   }
   cache = next
   const p = configPath()

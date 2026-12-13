@@ -11,17 +11,39 @@
 export interface Reply {
   display: string
   speech: string
+  /** 表情名，来自模型自带的 10 个表情；空字符串表示没给 */
+  emotion: string
 }
+
+/** 与 kurisu-new 模型的表情名一一对应 */
+export const EMOTIONS = [
+  'anger',
+  'joy',
+  'neutral',
+  'sadness',
+  'shy',
+  'shy2',
+  'smile1',
+  'smile2',
+  'surprise',
+  'unhappy'
+] as const
 
 const ZH_OPEN = '<zh>'
 const ZH_CLOSE = '</zh>'
 const SP_OPEN = '<speech>'
 
+/** 大小写不敏感地找子串（标签可能被模型写成大写） */
+function indexOfCI(hay: string, needle: string, from = 0): number {
+  const i = hay.toLowerCase().indexOf(needle.toLowerCase(), from)
+  return i
+}
+
 function sliceTag(raw: string, open: string, close: string): string {
-  const start = raw.indexOf(open)
+  const start = indexOfCI(raw, open)
   if (start < 0) return ''
   const from = start + open.length
-  const end = raw.indexOf(close, from)
+  const end = indexOfCI(raw, close, from)
   return end < 0 ? raw.slice(from) : raw.slice(from, end)
 }
 
@@ -30,7 +52,7 @@ function sliceTag(raw: string, open: string, close: string): string {
  * 一旦发现模型压根没按格式输出（没有标签），就整段直出，避免界面长时间空白。
  */
 export function streamDisplay(raw: string): string {
-  const start = raw.indexOf(ZH_OPEN)
+  const start = indexOfCI(raw, ZH_OPEN)
   if (start < 0) {
     // 第一个非空白字符就不是 '<'：说明模型压根没打算用标签，直接当纯文本直出
     const head = raw.trimStart()
@@ -39,29 +61,32 @@ export function streamDisplay(raw: string): string {
   }
 
   const from = start + ZH_OPEN.length
-  const closed = raw.indexOf(ZH_CLOSE, from)
+  const closed = indexOfCI(raw, ZH_CLOSE, from)
   if (closed >= 0) return raw.slice(from, closed)
 
-  const speechAt = raw.indexOf(SP_OPEN, from)
+  const speechAt = indexOfCI(raw, SP_OPEN, from)
   if (speechAt >= 0) return raw.slice(from, speechAt)
 
   return raw.slice(from)
 }
 
-/** 收尾解析：拿最终的中文与日语两段 */
+/** 收尾解析：拿最终的中文、日语与表情 */
 export function parseReply(raw: string): Reply {
   const display = sliceTag(raw, ZH_OPEN, ZH_CLOSE).trim()
   const speech = sliceTag(raw, SP_OPEN, '</speech>').trim()
+
+  const rawEmotion = sliceTag(raw, '<emotion>', '</emotion>').trim().toLowerCase()
+  const emotion = (EMOTIONS as readonly string[]).includes(rawEmotion) ? rawEmotion : ''
 
   if (display.length === 0) {
     // 没有按格式输出：整段当显示文本，语音留空（调用方会回退）
     const plain = raw
       .replace(/<\/?[a-zA-Z]+>/g, '')
       .trim()
-    return { display: plain, speech: '' }
+    return { display: plain, speech: '', emotion }
   }
 
-  return { display, speech }
+  return { display, speech, emotion }
 }
 
 /**

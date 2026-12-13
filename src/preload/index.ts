@@ -36,6 +36,9 @@ const api: AmadeusApi = {
   onChatError: (cb: (message: string) => void) => {
     ipcRenderer.on('chat:error', (_e, message: string) => cb(message))
   },
+  onChatEmotion: (cb: (emotion: string) => void) => {
+    ipcRenderer.on('chat:emotion', (_e, emotion: string) => cb(emotion))
+  },
 
   speechStop: () => ipcRenderer.send('speech:stop'),
   onSpeechStart: (cb: (info: SpeechStartInfo) => void) => {

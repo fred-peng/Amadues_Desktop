@@ -164,6 +164,19 @@ export function hitTest(clientX: number, clientY: number): boolean {  if (!app |
   return buf[3] > 32
 }
 
+/** 切换表情（模型自带的 10 个之一）；返回是否成功 */
+export function setExpression(name: string): boolean {
+  if (!model || name.length === 0) return false
+  const m = model as unknown as { expression?: (id?: string | number) => void }
+  if (typeof m.expression !== 'function') return false
+  try {
+    m.expression(name)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** 口型：0~1。Cubism 4 用 ParamMouthOpenY，Cubism 2 用 PARAM_MOUTH_OPEN_Y */
 export function setMouthOpen(value: number): void {
   if (!model) return
