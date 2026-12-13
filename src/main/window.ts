@@ -7,6 +7,9 @@ let win: BrowserWindow | null = null
 let ignoring = true
 let quitting = false
 let drag: { cx: number; cy: number; wx: number; wy: number } | null = null
+/** 聊天面板展开时窗口额外增加的高度 */
+let chatExtra = 0
+const CHAT_PANEL_HEIGHT = 132
 
 export function getWin(): BrowserWindow | null {
   return win
@@ -197,6 +200,44 @@ export function toggleVisible(): void {
   if (!win) return
   if (win.isVisible()) win.hide()
   else win.show()
+}
+
+/** 通知渲染进程切换模型（主进程已经写好配置） */
+export function notifyModelChanged(id: string | null): void {
+  if (!win || win.isDestroyed()) return
+  win.webContents.send('model:changed', id)
+}
+
+/** 按模型实际尺寸调整窗口，并以「底边中点」为锚点，避免角色跳位 */
+export function fitWindow(size: { width: number; height: number }): void {
+  if (!win) return
+  const w = Math.max(120, Math.round(size.width))
+  const h = Math.max(120, Math.round(size.height)) + chatExtra
+  const b = win.getBounds()
+  const area = screen.getDisplayMatching(b).workArea
+  const cx = b.x + b.width / 2
+  const bottom = Math.min(b.y + b.height, area.y + area.height)
+
+  let x = Math.round(cx - w / 2)
+  let y = Math.round(bottom - h)
+  // 至少留 100px 在屏幕内，避免整块跑到屏幕外拿不回来
+  x = Math.min(Math.max(x, area.x - w + 100), area.x + area.width - 100)
+  y = Math.min(Math.max(y, area.y), area.y + area.height - 100)
+
+  win.setBounds({ x, y, width: w, height: h })
+  log('info', '窗口已按模型尺寸调整', { x, y, width: w, height: h })
+}
+
+/** 展开/收起聊天面板：向上加高，底边保持不动 */
+export function setChatMode(on: boolean): void {
+  if (!win) return
+  const target = on ? CHAT_PANEL_HEIGHT : 0
+  if (target === chatExtra) return
+  const delta = target - chatExtra
+  chatExtra = target
+  const b = win.getBounds()
+  win.setBounds({ x: b.x, y: b.y - delta, width: b.width, height: b.height + delta })
+  log('info', '聊天面板', { open: on, height: b.height + delta })
 }
 
 export function showAndFocus(): void {

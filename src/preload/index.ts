@@ -1,15 +1,58 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AmadeusApi, AppConfig } from '../shared/api'
+import type {
+  AmadeusApi,
+  AppConfig,
+  AssetsInfo,
+  ChatMessage,
+  SpeechAudioChunk,
+  SpeechStartInfo
+} from '../shared/api'
 
 const api: AmadeusApi = {
   setIgnoreMouse: (ignore: boolean) => ipcRenderer.send('window:ignore-mouse', ignore),
   dragStart: (x: number, y: number) => ipcRenderer.send('window:drag-start', { x, y }),
   dragMove: (x: number, y: number) => ipcRenderer.send('window:drag-move', { x, y }),
   dragEnd: () => ipcRenderer.send('window:drag-end'),
+  fitWindow: (size) => ipcRenderer.send('window:fit', size),
+  setChatMode: (on) => ipcRenderer.send('window:chat-mode', on),
   getConfig: () => ipcRenderer.invoke('config:get') as Promise<AppConfig>,
   setConfig: (patch: Partial<AppConfig>) =>
     ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>,
-  log: (level, message) => ipcRenderer.send('renderer:log', level, message)
+  getAssets: () => ipcRenderer.invoke('assets:info') as Promise<AssetsInfo>,
+  onModelChanged: (cb: (id: string | null) => void) => {
+    ipcRenderer.on('model:changed', (_e, id: string | null) => cb(id))
+  },
+  log: (level, message) => ipcRenderer.send('renderer:log', level, message),
+
+  chatSend: (text: string) => ipcRenderer.send('chat:send', text),
+  chatCancel: () => ipcRenderer.send('chat:cancel'),
+  chatHistory: () => ipcRenderer.invoke('chat:history') as Promise<ChatMessage[]>,
+  onChatDelta: (cb: (text: string) => void) => {
+    ipcRenderer.on('chat:delta', (_e, text: string) => cb(text))
+  },
+  onChatDone: (cb: (text: string) => void) => {
+    ipcRenderer.on('chat:done', (_e, text: string) => cb(text))
+  },
+  onChatError: (cb: (message: string) => void) => {
+    ipcRenderer.on('chat:error', (_e, message: string) => cb(message))
+  },
+  onChatEmotion: (cb: (emotion: string) => void) => {
+    ipcRenderer.on('chat:emotion', (_e, emotion: string) => cb(emotion))
+  },
+
+  speechStop: () => ipcRenderer.send('speech:stop'),
+  onSpeechStart: (cb: (info: SpeechStartInfo) => void) => {
+    ipcRenderer.on('speech:start', (_e, info: SpeechStartInfo) => cb(info))
+  },
+  onSpeechAudio: (cb: (chunk: SpeechAudioChunk) => void) => {
+    ipcRenderer.on('speech:audio', (_e, chunk: SpeechAudioChunk) => cb(chunk))
+  },
+  onSpeechEnd: (cb: () => void) => {
+    ipcRenderer.on('speech:end', () => cb())
+  },
+  onSpeechError: (cb: (message: string) => void) => {
+    ipcRenderer.on('speech:error', (_e, message: string) => cb(message))
+  }
 }
 
 contextBridge.exposeInMainWorld('amadeus', api)

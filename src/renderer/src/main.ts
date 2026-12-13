@@ -1,26 +1,65 @@
+import type { AssetsInfo } from '../../shared/api'
+import {
+  destroyLive2D,
+  hitTest as hitModel,
+  isMounted,
+  layout,
+  mountLive2D,
+  setExpression
+} from './live2d'
+import { enqueue as enqueueSpeech, isPlaying as isSpeaking, stop as stopSpeech } from './player'
+
 const api = window.amadeus
 
-// 让本文件成为模块：否则顶层变量会挂到全局，`frames` 会撞上 window.frames
-export {}
-
-const character = document.getElementById('character') as HTMLDivElement
+const stage = document.getElementById('stage') as HTMLDivElement
+const card = document.getElementById('character') as HTMLDivElement
+const cardName = document.getElementById('card-name') as HTMLDivElement
+const cardSub = document.getElementById('card-sub') as HTMLDivElement
 const hud = document.getElementById('hud') as HTMLDivElement
-const bubble = document.getElementById('bubble') as HTMLDivElement
+
+const chat = document.getElementById('chat') as HTMLDivElement
+const chatLog = document.getElementById('chat-log') as HTMLDivElement
+const chatInput = document.getElementById('chat-input') as HTMLInputElement
+const chatSend = document.getElementById('chat-send') as HTMLButtonElement
+
+let canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 
 let ignoring = true
 let dragging = false
+let dragMoved = false
 let debug = false
-let bubbleTimer: number | undefined
+let chatOpen = false
+let streaming = false
+let streamingEl: HTMLDivElement | null = null
+let perfOn = false
+
+let lastX = 0
+let lastY = 0
+const dragStartScreen = { x: 0, y: 0 }
 
 let frames = 0
 let lastFpsAt = performance.now()
 let fps = 0
 
-// ---------------- 点击穿透命中测试 ----------------
+// ---------------- 命中测试 ----------------
 
-function hitCharacter(x: number, y: number): boolean {
-  const el = document.elementFromPoint(x, y)
+function elementAt(x: number, y: number): Element | null {
+  return document.elementFromPoint(x, y)
+}
+
+function isOverChat(x: number, y: number): boolean {
+  const el = elementAt(x, y)
+  return el !== null && el.closest('#chat') !== null
+}
+
+function domHit(x: number, y: number): boolean {
+  const el = elementAt(x, y)
   return el !== null && el.closest('#character') !== null
+}
+
+function hitAt(x: number, y: number): boolean {
+  if (isOverChat(x, y)) return true
+  return isMounted() ? hitModel(x, y) : domHit(x, y)
 }
 
 function setIgnore(next: boolean): void {
@@ -31,99 +70,208 @@ function setIgnore(next: boolean): void {
 }
 
 window.addEventListener('mousemove', (e) => {
+  lastX = e.clientX
+  lastY = e.clientY
   if (dragging) return
-  setIgnore(!hitCharacter(e.clientX, e.clientY))
+  setIgnore(!hitAt(e.clientX, e.clientY))
 })
 
-// 鼠标离开窗口：必须恢复穿透，否则整块透明区域会挡住桌面点击
 window.addEventListener('mouseout', (e) => {
   if (dragging) return
   if (e.relatedTarget === null) setIgnore(true)
 })
 
-// ---------------- 拖拽 ----------------
+// ---------------- 拖拽 / 单击 ----------------
 
-character.addEventListener('pointerdown', (e) => {
+stage.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
+  if (isOverChat(e.clientX, e.clientY)) return
+  if (!hitAt(e.clientX, e.clientY)) return
+
   dragging = true
-  character.classList.add('dragging')
-  character.setPointerCapture(e.pointerId)
+  dragMoved = false
+  dragStartScreen.x = e.screenX
+  dragStartScreen.y = e.screenY
+  card.classList.add('dragging')
+  stage.setPointerCapture(e.pointerId)
   api.dragStart(e.screenX, e.screenY)
   e.preventDefault()
 })
 
-character.addEventListener('pointermove', (e) => {
+stage.addEventListener('pointermove', (e) => {
   if (!dragging) return
+  if (
+    Math.abs(e.screenX - dragStartScreen.x) > 3 ||
+    Math.abs(e.screenY - dragStartScreen.y) > 3
+  ) {
+    dragMoved = true
+  }
   api.dragMove(e.screenX, e.screenY)
 })
 
 function endDrag(e: PointerEvent): void {
   if (!dragging) return
   dragging = false
-  character.classList.remove('dragging')
+  card.classList.remove('dragging')
   try {
-    character.releasePointerCapture(e.pointerId)
+    stage.releasePointerCapture(e.pointerId)
   } catch {
-    // 指针已释放，忽略
+    /* 指针已释放 */
   }
   api.dragEnd()
+  if (!dragMoved) openChat()
 }
 
-character.addEventListener('pointerup', endDrag)
-character.addEventListener('pointercancel', endDrag)
+stage.addEventListener('pointerup', endDrag)
+stage.addEventListener('pointercancel', endDrag)
 
-// ---------------- 占位对话 ----------------
+// ---------------- 对话 ----------------
 
-const LINES = [
-  '哼，这种事不用你说我也知道。',
-  '别用那种眼神看着我，我又不是实验品。',
-  'El Psy Kongroo——记下来了吗？',
-  '你刚才是不是走神了？',
-  '这个世界的分歧率，还不到 1%。'
-]
+function openChat(): void {
+  // 正在说话时，点一下是"打断"，不是"打开对话"
+  if (isSpeaking()) {
+    stopSpeechNow('click')
+    return
+  }
+  if (chatOpen) return
+  chatOpen = true
+  chat.hidden = false
+  api.setChatMode(true)
+  chatInput.focus()
+  renderHud()
+}
 
-character.addEventListener('dblclick', () => {
-  const line = LINES[Math.floor(Math.random() * LINES.length)]
-  bubble.textContent = line
-  bubble.hidden = false
-  api.log('info', `占位台词：${line}`)
-  window.clearTimeout(bubbleTimer)
-  bubbleTimer = window.setTimeout(() => {
-    bubble.hidden = true
-  }, 4200)
+/** 打断并记录本地耗时（只有开了性能计时才写日志） */
+function stopSpeechNow(reason: string): void {
+  const t = performance.now()
+  stopSpeech()
+  api.speechStop()
+  if (perfOn) api.log('info', `[perf] 打断(${reason}) ${Math.round(performance.now() - t)}ms`)
+}
+
+function closeChat(): void {
+  if (!chatOpen) return
+  chatOpen = false
+  chat.hidden = true
+  api.setChatMode(false)
+  chatInput.blur()
+  renderHud()
+}
+
+function addLine(kind: 'user' | 'assistant' | 'error', text: string): HTMLDivElement {
+  const el = document.createElement('div')
+  el.className = `chat-line ${kind}`
+  el.textContent = text
+  chatLog.appendChild(el)
+  chatLog.scrollTop = chatLog.scrollHeight
+  return el
+}
+
+function setStreaming(on: boolean): void {
+  streaming = on
+  chatSend.disabled = on
+}
+
+function sendText(): void {
+  const text = chatInput.value.trim()
+  if (text.length === 0 || streaming) return
+  chatInput.value = ''
+  setExpression('neutral')
+  addLine('user', text)
+  streamingEl = addLine('assistant', '')
+  streamingEl.classList.add('pending')
+  setStreaming(true)
+  api.chatSend(text)
+}
+
+chatSend.addEventListener('click', () => sendText())
+
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    sendText()
+  }
 })
 
-// ---------------- 调试 HUD ----------------
-
 window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'd') {
+  if (e.key === 'Escape') {
+    if (streaming) {
+      api.chatCancel()
+    } else if (isSpeaking()) {
+      stopSpeechNow('esc')
+    } else {
+      closeChat()
+    }
+    return
+  }
+  if (e.key.toLowerCase() === 'd' && !chatOpen) {
     debug = !debug
     renderHud()
   }
 })
+
+api.onChatDelta((chunk) => {
+  if (!streamingEl) return
+  streamingEl.classList.remove('pending')
+  streamingEl.textContent += chunk
+  chatLog.scrollTop = chatLog.scrollHeight
+})
+
+api.onChatDone((full) => {
+  if (streamingEl) {
+    streamingEl.textContent = full
+    streamingEl.classList.remove('pending')
+    streamingEl = null
+  }
+  setStreaming(false)
+  chatLog.scrollTop = chatLog.scrollHeight
+})
+
+api.onChatError((message) => {
+  streamingEl?.remove()
+  streamingEl = null
+  addLine('error', message)
+  setStreaming(false)
+  api.log('error', `对话错误：${message}`)
+})
+
+api.onChatEmotion((emotion) => {
+  if (emotion.length === 0) return
+  if (setExpression(emotion)) api.log('info', `表情切换：${emotion}`)
+})
+
+// ---------------- 语音 ----------------
+
+api.onSpeechStart((info) => {
+  api.log('info', `开始朗读：${info.total} 句（${info.provider}）`)
+})
+
+api.onSpeechAudio((chunk) => {
+  enqueueSpeech(chunk.mime, chunk.data)
+})
+
+api.onSpeechError((message) => {
+  if (chatOpen) addLine('error', `语音：${message}`)
+  api.log('error', `语音错误：${message}`)
+})
+
+// ---------------- 调试面板 ----------------
 
 function renderHud(): void {
   hud.hidden = !debug
   if (!debug) return
   hud.textContent = [
     `穿透  : ${ignoring ? 'ON  (鼠标交还给桌面)' : 'OFF (窗口接管事件)'}`,
-    `拖拽  : ${dragging ? '进行中' : '—'}`,
+    `模型  : ${isMounted() ? '已加载' : '占位卡片'}`,
+    `对话  : ${chatOpen ? '已展开' : '收起'}${streaming ? ' · 生成中' : ''}`,
+    `语音  : ${isSpeaking() ? '播放中' : '—'}`,
     `FPS   : ${fps.toFixed(0)}`,
     `视口  : ${window.innerWidth} × ${window.innerHeight}`,
-    `光标  : ${hitCharacter(lastX, lastY) ? '角色上' : '空白处'}`,
+    `光标  : ${hitAt(lastX, lastY) ? '角色上' : '空白处'}`,
     '',
-    'D 关闭面板 · 双击角色说话'
+    'D 关闭面板 · 单击角色说话'
   ].join('\n')
 }
-
-let lastX = 0
-let lastY = 0
-window.addEventListener('mousemove', (e) => {
-  lastX = e.clientX
-  lastY = e.clientY
-})
-
-// ---------------- 主循环 ----------------
 
 function tick(): void {
   frames += 1
@@ -137,13 +285,94 @@ function tick(): void {
   requestAnimationFrame(tick)
 }
 
+// ---------------- 模型加载 / 切换 ----------------
+
+function showCard(name: string, sub: string): void {
+  card.hidden = false
+  cardName.textContent = name
+  cardSub.textContent = sub
+  canvas.style.display = 'none'
+}
+
+/** 切换模型时换一块干净的 canvas，避免复用已销毁的 WebGL 上下文 */
+function replaceCanvas(): HTMLCanvasElement {
+  const next = document.createElement('canvas')
+  next.id = 'stage-canvas'
+  canvas.replaceWith(next)
+  canvas = next
+  return next
+}
+
+async function loadModel(info: AssetsInfo, wantedId: string | null): Promise<void> {
+  const model =
+    info.models.find((m) => m.id === wantedId && m.available) ??
+    info.models.find((m) => m.id === info.selectedId && m.available) ??
+    info.models.find((m) => m.available)
+
+  if (!model) {
+    showCard('未找到可用模型', '请按 assets/README.md 放置模型')
+    api.log('warn', `清单里没有可用模型（资源根：${info.root}）`)
+    return
+  }
+
+  showCard(model.name, '加载中…')
+  destroyLive2D()
+  const el = replaceCanvas()
+
+  try {
+    const size = await mountLive2D(el, info, model)
+    el.style.display = 'block'
+    card.hidden = true
+    api.fitWindow(size)
+    layout()
+    api.log('info', `模型已加载：${model.name} ${size.width}×${size.height}`)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    showCard('模型加载失败', msg)
+    api.log('error', `模型加载失败（${model.name}）：${msg}`)
+  }
+}
+
 // ---------------- 启动 ----------------
 
-api.setIgnoreMouse(true)
-api
-  .getConfig()
-  .then((c) => api.log('info', `配置已加载：置顶=${c.alwaysOnTop} 窗口=${c.window.width}×${c.window.height}`))
-  .catch((e) => api.log('error', `读取配置失败：${String(e)}`))
+async function boot(): Promise<void> {
+  api.setIgnoreMouse(true)
 
-api.log('info', '渲染进程就绪')
+  const cfg = await api.getConfig().catch(() => null)
+  perfOn = cfg?.debug?.perf === true
+
+  const info: AssetsInfo | null = await api.getAssets().catch((e: unknown) => {
+    showCard('资源检查失败', String(e))
+    api.log('error', `读取资源清单失败：${String(e)}`)
+    return null
+  })
+  if (!info) return
+
+  api.log(
+    'info',
+    `资源：${info.models.length} 个模型，可用 ${info.models.filter((m) => m.available).length} 个，当前 ${info.selectedId}`
+  )
+
+  await loadModel(info, info.selectedId)
+
+  const history = await api.chatHistory().catch(() => [])
+  if (history.length > 0) {
+    for (const turn of history.slice(-6)) {
+      addLine(turn.role === 'user' ? 'user' : 'assistant', turn.content)
+    }
+    api.log('info', `回填了 ${Math.min(history.length, 6)} 条历史消息`)
+  }
+}
+
+api.onModelChanged((id) => {
+  api.log('info', `收到模型切换通知：${id ?? '(默认)'}`)
+  void api.getAssets().then((info) => loadModel(info, id))
+})
+
+window.addEventListener('resize', () => {
+  layout()
+  renderHud()
+})
+
 requestAnimationFrame(tick)
+void boot()

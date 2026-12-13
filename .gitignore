@@ -26,6 +26,16 @@ logs/
 launch-mode.txt
 launcher-*.txt
 
+# 运行时资源：模型与 Cubism 运行时不可分发，仅本地自用
+/assets/live2d/*/
+/assets/runtime/
+# 声优参考音频同样不可分发
+/assets/voice/
+# 招牌台词原声（VA 音频）与检索中间产物，只保留清单
+/assets/clips/**/*.wav
+/assets/clips/index.json
+/assets/clips/hits-*.json
+
 # 系统与编辑器
 .DS_Store
 Thumbs.db

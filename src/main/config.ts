@@ -8,7 +8,30 @@ export type { AppConfig }
 const DEFAULT_CONFIG: AppConfig = {
   version: 1,
   window: { x: null, y: null, width: 380, height: 560 },
-  alwaysOnTop: true
+  alwaysOnTop: true,
+  modelId: null,
+  llm: {
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    apiKey: '',
+    temperature: 0.8,
+    maxTokens: 400
+  },
+  tts: {
+    provider: 'siliconflow',
+    model: 'FunAudioLLM/CosyVoice2-0.5B',
+    format: 'mp3',
+    fishApiKey: '',
+    // 社区里的红莉栖音色（fish.audio，国内连不上，留作备用）
+    referenceId: 'b450b19370434173b121446057622e9b',
+    siliconflowApiKey: '',
+    siliconflowVoice: '',
+    refAudioPath: '',
+    refTextPath: ''
+  },
+  debug: {
+    perf: false
+  }
 }
 
 let cache: AppConfig | null = null
@@ -25,10 +48,13 @@ export async function loadConfig(): Promise<AppConfig> {
     cache = {
       ...DEFAULT_CONFIG,
       ...parsed,
-      window: { ...DEFAULT_CONFIG.window, ...(parsed.window ?? {}) }
+      window: { ...DEFAULT_CONFIG.window, ...(parsed.window ?? {}) },
+      llm: { ...DEFAULT_CONFIG.llm, ...(parsed.llm ?? {}) },
+      tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) },
+      debug: { ...DEFAULT_CONFIG.debug, ...(parsed.debug ?? {}) }
     }
   } catch {
-    // 首次启动或文件损坏：回落到默认值（不报错，但会由调用方记一条日志）
+    // 首次启动或文件损坏：回落到默认值
     cache = structuredClone(DEFAULT_CONFIG)
   }
   return cache
@@ -40,7 +66,10 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
   const next: AppConfig = {
     ...cur,
     ...patch,
-    window: { ...cur.window, ...(patch.window ?? {}) }
+    window: { ...cur.window, ...(patch.window ?? {}) },
+    llm: { ...cur.llm, ...(patch.llm ?? {}) },
+    tts: { ...cur.tts, ...(patch.tts ?? {}) },
+    debug: { ...cur.debug, ...(patch.debug ?? {}) }
   }
   cache = next
   const p = configPath()
@@ -49,4 +78,40 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
   await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8')
   await fs.rename(tmp, p)
   return next
+}
+
+/** 下发到渲染进程前抹掉密钥 */
+export function redactConfig(config: AppConfig): AppConfig {
+  return {
+    ...config,
+    llm: { ...config.llm, apiKey: '' },
+    tts: { ...config.tts, fishApiKey: '' }
+  }
+}
+
+export interface LlmSettings {
+  baseUrl: string
+  model: string
+  apiKey: string
+  temperature: number
+  maxTokens: number
+}
+
+export function llmApiKey(config: AppConfig): string {
+  const fromEnv = process.env['AMADEUS_LLM_API_KEY']
+  if (fromEnv && fromEnv.trim().length > 0) return fromEnv.trim()
+  return config.llm.apiKey
+}
+
+/** 环境变量优先于配置文件，方便临时换接口/换模型 */
+export function llmSettings(config: AppConfig): LlmSettings {
+  const envBase = process.env['AMADEUS_LLM_BASE_URL']
+  const envModel = process.env['AMADEUS_LLM_MODEL']
+  return {
+    baseUrl: envBase && envBase.trim().length > 0 ? envBase.trim() : config.llm.baseUrl,
+    model: envModel && envModel.trim().length > 0 ? envModel.trim() : config.llm.model,
+    apiKey: llmApiKey(config),
+    temperature: config.llm.temperature,
+    maxTokens: config.llm.maxTokens
+  }
 }

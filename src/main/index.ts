@@ -3,9 +3,17 @@ import { mkdirSync } from 'node:fs'
 import { createMainWindow, setQuitting, showAndFocus, toggleVisible } from './window'
 import { createTray, destroyTray } from './tray'
 import { registerIpc } from './ipc'
+import { handleAssetsProtocol, registerAssetsScheme } from './protocol'
 import { initLogger, log } from './logger'
+import { loadConfig, llmApiKey } from './config'
+import { loadMemory } from './memory'
+import { ttsSettings } from './tts'
+import { configurePerf } from './perf'
 
 const SHORTCUT = 'CommandOrControl+Alt+A'
+
+// 自定义协议必须在 app ready 之前注册
+registerAssetsScheme()
 
 // 数据目录：默认跟随系统，但允许用 AMADEUS_DATA_DIR 指定。
 // 桌面版通过启动器把它指到工作区的 .data/，避免往 C 盘写配置与日志。
@@ -41,6 +49,28 @@ if (!app.requestSingleInstanceLock()) {
     })
 
     registerIpc()
+    handleAssetsProtocol()
+    await loadMemory()
+
+    try {
+      const config = await loadConfig()
+      configurePerf(config.debug.perf || process.env['AMADEUS_PERF'] === '1')
+      log('info', '对话配置', {
+        baseUrl: config.llm.baseUrl,
+        model: config.llm.model,
+        hasKey: llmApiKey(config).length > 0
+      })
+      log('info', '语音配置', {
+        provider: config.tts.provider,
+        model: config.tts.model,
+        hasKey:
+          config.tts.provider === 'siliconflow'
+            ? ttsSettings(config).sfApiKey.length > 0
+            : ttsSettings(config).fishApiKey.length > 0
+      })
+    } catch (e) {
+      log('warn', '读取对话配置失败', e instanceof Error ? e.message : e)
+    }
 
     try {
       await createMainWindow()
