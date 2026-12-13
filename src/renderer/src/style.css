@@ -26,14 +26,16 @@ body {
   inset: 0;
 }
 
-/* ---------------- 角色占位 ---------------- */
+/* ---------------- 立绘占位 ----------------
+   B2 接入 Live2D 之前，这里是一张明确的占位卡片，
+   不做拟人剪影，避免看起来像不明生物。 */
 
 .character {
   position: absolute;
   left: 50%;
-  bottom: 18px;
-  width: 300px;
-  height: 470px;
+  bottom: 24px;
+  width: 320px;
+  height: 96px;
   transform: translateX(-50%);
   cursor: grab;
   touch-action: none;
@@ -43,89 +45,63 @@ body {
   cursor: grabbing;
 }
 
-.glow {
-  position: absolute;
-  left: 50%;
-  bottom: -10px;
-  width: 360px;
-  height: 360px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(185, 75, 67, 0.22),
-    rgba(185, 75, 67, 0.06) 45%,
-    transparent 70%
-  );
-  pointer-events: none;
-}
-
-.figure {
+.card {
   position: absolute;
   inset: 0;
-  animation: breathe 4.2s ease-in-out infinite;
-  transform-origin: 50% 92%;
-  filter: drop-shadow(0 0 18px rgba(185, 75, 67, 0.25));
-}
-
-.torso {
-  position: absolute;
-  left: 50%;
-  top: 150px;
-  width: 196px;
-  height: 310px;
-  margin-left: -98px;
-  border-radius: 96px 96px 44px 44px;
-  background: linear-gradient(180deg, #5a2724 0%, #351a18 55%, #1b0e0d 100%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: rgba(22, 18, 18, 0.78);
+  border: 1px solid rgba(185, 75, 67, 0.45);
   box-shadow:
-    inset 0 0 40px rgba(255, 140, 120, 0.1),
-    inset 0 -30px 60px rgba(0, 0, 0, 0.55);
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 220, 210, 0.06);
+  backdrop-filter: blur(6px);
+  transform-origin: 50% 100%;
+  animation: breathe 4.6s ease-in-out infinite;
 }
 
-.head {
-  position: absolute;
-  left: 50%;
-  top: 52px;
-  width: 108px;
-  height: 112px;
-  margin-left: -54px;
-  border-radius: 52% 52% 46% 46%;
-  background: linear-gradient(165deg, #7a3230 0%, #4a201e 55%, #291211 100%);
-  box-shadow:
-    inset 0 0 26px rgba(255, 150, 130, 0.12),
-    0 0 26px rgba(185, 75, 67, 0.22);
+.mark {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font: 700 24px/1 "Segoe UI", system-ui, sans-serif;
+  color: #fff4ec;
+  background: linear-gradient(160deg, #b94b43, #7a2f29);
+  box-shadow: 0 0 16px rgba(185, 75, 67, 0.35);
 }
 
-.eye {
-  position: absolute;
-  top: 46px;
-  width: 15px;
-  height: 17px;
+.meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #f0e6d8;
+}
+
+.sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: rgba(240, 230, 216, 0.5);
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #fff3ea, #ffb9a8 55%, #b94b43 100%);
-  box-shadow: 0 0 12px rgba(255, 170, 150, 0.75);
-  animation: blink 5.4s infinite;
-}
-
-.eye.left {
-  left: 24px;
-}
-
-.eye.right {
-  right: 24px;
-}
-
-.scan {
-  position: absolute;
-  inset: 0;
-  border-radius: 120px;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(255, 180, 160, 0.05) 0 1px,
-    transparent 1px 3px
-  );
-  mix-blend-mode: screen;
-  pointer-events: none;
+  background: #7fbf8a;
+  box-shadow: 0 0 8px rgba(127, 191, 138, 0.8);
+  animation: pulse 2.4s ease-in-out infinite;
 }
 
 /* ---------------- UI ---------------- */
@@ -185,13 +161,12 @@ body {
   }
 }
 
-@keyframes blink {
+@keyframes pulse {
   0%,
-  95.5%,
   100% {
-    transform: scaleY(1);
+    opacity: 0.45;
   }
-  97% {
-    transform: scaleY(0.08);
+  50% {
+    opacity: 1;
   }
 }
