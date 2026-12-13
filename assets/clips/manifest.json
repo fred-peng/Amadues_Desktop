@@ -1,58 +1,62 @@
 {
-  "clips": [
-    {
-      "id": "assistant-no",
-      "file": "assistant-no.wav",
-      "text": "助手じゃない！ 牧瀬紅莉栖！",
-      "duration": 2.57
-    },
-    {
-      "id": "christina-no",
-      "file": "christina-no.wav",
-      "text": "クリスティーナって言うな",
-      "duration": 1.25
-    },
-    {
-      "id": "who-assistant",
-      "file": "who-assistant.wav",
-      "text": "誰が助手だ誰が",
-      "duration": 1.48
-    },
-    {
-      "id": "urusai",
-      "file": "urusai.wav",
-      "text": "うるさいな……",
-      "duration": 2.03
-    },
-    {
-      "id": "assistant-what",
-      "file": "assistant-what.wav",
-      "text": "助手じゃないが何？",
-      "duration": 1.56
-    },
-    {
-      "id": "christina-question",
-      "file": "christina-question.wav",
-      "text": "クリスティーナ？",
-      "duration": 1.11
-    },
-    {
-      "id": "christina-how-many",
-      "file": "christina-how-many.wav",
-      "text": "クリスティーナでもねーよ。何度言わせんのよ",
-      "duration": 3.15
-    },
-    {
-      "id": "urusai-short",
-      "file": "urusai-short.wav",
-      "text": "う… うるさい！",
-      "duration": 1.36
-    },
-    {
-      "id": "tsundere-no",
-      "file": "tsundere-no.wav",
-      "text": "誰がツンデレだ！",
-      "duration": 1.21
-    }
-  ]
+    "clips":  [
+                  {
+                      "id":  "assistant-no",
+                      "file":  "assistant-no.wav",
+                      "text":  "助手じゃない！ 牧瀬紅莉栖！",
+                      "duration":  2.57,
+                      "aliases":  [
+                                      "助手じゃない！ まきせクリス！",
+                                      "助手じゃない、まきせクリス！"
+                                  ]
+                  },
+                  {
+                      "id":  "christina-no",
+                      "file":  "christina-no.wav",
+                      "text":  "クリスティーナって言うな",
+                      "duration":  1.25
+                  },
+                  {
+                      "id":  "who-assistant",
+                      "file":  "who-assistant.wav",
+                      "text":  "誰が助手だ誰が",
+                      "duration":  1.48
+                  },
+                  {
+                      "id":  "urusai",
+                      "file":  "urusai.wav",
+                      "text":  "うるさいな……",
+                      "duration":  2.03
+                  },
+                  {
+                      "id":  "assistant-what",
+                      "file":  "assistant-what.wav",
+                      "text":  "助手じゃないが何？",
+                      "duration":  1.56
+                  },
+                  {
+                      "id":  "christina-question",
+                      "file":  "christina-question.wav",
+                      "text":  "クリスティーナ？",
+                      "duration":  1.11
+                  },
+                  {
+                      "id":  "christina-how-many",
+                      "file":  "christina-how-many.wav",
+                      "text":  "クリスティーナでもねーよ。何度言わせんのよ",
+                      "duration":  3.15
+                  },
+                  {
+                      "id":  "urusai-short",
+                      "file":  "urusai-short.wav",
+                      "text":  "う… うるさい！",
+                      "duration":  1.36
+                  },
+                  {
+                      "id":  "tsundere-no",
+                      "file":  "tsundere-no.wav",
+                      "text":  "誰がツンデレだ！",
+                      "duration":  1.21
+                  }
+              ]
 }

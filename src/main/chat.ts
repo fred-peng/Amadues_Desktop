@@ -4,7 +4,7 @@ import { streamChat } from './llm'
 import { PERSONA_BASE } from './persona'
 import { appendTurn, buildMessages, consolidate, recentMessages } from './memory'
 import { speak, stopSpeaking } from './speech'
-import { normalizeSpeech, parseReply, streamDisplay } from './format'
+import { parseReply, streamDisplay } from './format'
 import { perfLog } from './perf'
 import { log } from './logger'
 import type { ChatMessage } from '../shared/api'
@@ -89,14 +89,21 @@ export async function sendUserMessage(win: BrowserWindow, raw: string): Promise<
 
     await appendTurn('assistant', shown)
     send('chat:done', shown)
-    log('info', '对话完成', { chars: shown.length, speechChars: speech.length, emotion })
+    // 把实际要朗读的日语也记下来：出现读错音时可以据此定位是哪句
+    log('info', '对话完成', {
+      chars: shown.length,
+      speechChars: speech.length,
+      speech: speech.slice(0, 120),
+      emotion
+    })
     perfLog('对话', { firstToken: firstTokenMs, total: performance.now() - t0 })
 
-    const spoken = normalizeSpeech(speech)
-    if (spoken.length === 0) {
+    // 朗读文本保持原样传下去：招牌台词的匹配必须在规范化之前，
+    // 否则「助手じゃない！ 牧瀬紅莉栖！」会被改写成假名而匹配不到原声。
+    if (speech.length === 0) {
       log('warn', '模型没有按双轨格式输出，本轮不朗读')
     } else {
-      void speak(win, spoken, config, t0)
+      void speak(win, speech, config, t0)
     }
 
     // 后台整理记忆，不阻塞这一轮

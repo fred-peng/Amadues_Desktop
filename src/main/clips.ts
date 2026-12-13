@@ -15,6 +15,8 @@ export interface Clip {
   id: string
   file: string
   text: string
+  /** 同一句的其它写法（例如假名版），只要整句相等也算命中 */
+  aliases?: string[]
   duration: number | null
 }
 
@@ -49,8 +51,10 @@ export function matchClip(sentence: string): Clip | null {
   const target = normalize(sentence)
   if (target.length === 0) return null
   for (const clip of loadClips()) {
-    const text = normalize(clip.text)
-    if (text.length > 0 && text === target) return clip
+    for (const candidate of [clip.text, ...(clip.aliases ?? [])]) {
+      const text = normalize(candidate)
+      if (text.length > 0 && text === target) return clip
+    }
   }
   return null
 }

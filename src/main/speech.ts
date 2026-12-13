@@ -3,7 +3,7 @@ import type { AppConfig } from '../shared/api'
 import { saveConfig } from './config'
 import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
 import { matchClip, randomClip, readClip, type Clip } from './clips'
-import { splitSentences } from './format'
+import { normalizeSpeech, splitSentences } from './format'
 import { perfLog } from './perf'
 import { log } from './logger'
 
@@ -97,7 +97,10 @@ export async function speak(
     }
 
     try {
-      const audio = await synthesize(sentence, settings, voice)
+      // 命中不了原声才走合成，此时才做假名规范化（汉字名会被读错）
+      const ttsText = normalizeSpeech(sentence)
+      if (ttsText.length === 0) continue
+      const audio = await synthesize(ttsText, settings, voice)
       if (mySession !== session) return
       if (!audio) continue
       emit({
