@@ -18,7 +18,8 @@ import {
   readdirSync,
   readFileSync,
   writeFileSync
-} from 'node:fs'import { dirname, join, resolve } from 'node:path'
+} from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 

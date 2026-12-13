@@ -11,4 +11,14 @@ if errorlevel 1 (
 )
 
 node "%~dp0scripts\launch.mjs"
-exit /b %ERRORLEVEL%
+set "CODE=%ERRORLEVEL%"
+
+rem 别让窗口一闪而过：任何非零退出都停住，让人能看见错误
+if not "%CODE%"=="0" (
+  echo.
+  echo [ERROR] Launcher exited with code %CODE%
+  echo [HINT] Full output: %~dp0launcher.log
+  pause
+)
+
+exit /b %CODE%

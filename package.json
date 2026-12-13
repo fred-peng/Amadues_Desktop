@@ -11,7 +11,8 @@
     "start": "electron-vite preview",
     "app": "electron .",
     "build": "electron-vite build",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:launcher": "node --check scripts/launch.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
