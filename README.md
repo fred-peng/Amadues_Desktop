@@ -62,7 +62,8 @@ npm run typecheck
 - 全局快捷键 `Ctrl+Alt+A` 显示/收起
 - `Alt+F4` 只会收进托盘，真正退出走托盘菜单
 
-日志与配置在 `%APPDATA%\amadeus-desktop\`（`logs/`、`config.json`）。
+日志与配置在**工作区的 `.data\`**（`logs/`、`config.json`），已加入 `.gitignore`，
+不会写到 C 盘。可用环境变量 `AMADEUS_DATA_DIR` 覆盖。
 
 ### 已知环境限制
 
@@ -73,8 +74,9 @@ npm run typecheck
   2. 加 `--no-sandbox` 绕过第一道检查 → 继续死在 crashpad → `0xFFFF7003`（-36861）
   3. 表现是：不执行任何 JS、不建 `userData`、几乎无输出
 
-  因此 `start.cmd` 会先把运行时镜像到 `%LOCALAPPDATA%\AmadeusRun`（正常中等完整性）再启动。
-  **如果把仓库移到别的目录，这层镜像就不再必要。**
+  因此 `start.cmd` 会先把运行时镜像到 `E:\deepseek\AmadeusRun`（工作区上两级，标签之外）再启动，
+  应用数据则通过 `AMADEUS_DATA_DIR` 指回工作区的 `.data\`。
+  **如果把仓库移到不带低完整性标签的目录，这层镜像就不再必要。**
 - **不能在 DSH 这类低完整性（Low IL）shell 里启动 GUI**：低完整性进程写不了 `%APPDATA%`，Chromium 的沙箱与崩溃上报也起不来。请从资源管理器或普通终端（中完整性）启动。
 - DSH 会给子进程注入 `ELECTRON_RUN_AS_NODE=1`，这会让 Electron 退化成纯 Node 运行（`electron.app` 为 undefined）。若在 DSH 终端里调试，先 `Remove-Item Env:ELECTRON_RUN_AS_NODE`。
 - 在受限环境里可用 `--no-sandbox` 让 Chromium 起来，但正常桌面环境**不要**加这个参数。

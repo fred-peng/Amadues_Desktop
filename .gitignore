@@ -18,6 +18,7 @@ vendor/
 *.key
 
 # 运行数据与缓存
+.data/
 tmp/
 .cache/
 logs/

@@ -1,10 +1,24 @@
 import { app, globalShortcut, Menu } from 'electron'
+import { mkdirSync } from 'node:fs'
 import { createMainWindow, setQuitting, showAndFocus, toggleVisible } from './window'
 import { createTray, destroyTray } from './tray'
 import { registerIpc } from './ipc'
 import { initLogger, log } from './logger'
 
 const SHORTCUT = 'CommandOrControl+Alt+A'
+
+// 数据目录：默认跟随系统，但允许用 AMADEUS_DATA_DIR 指定。
+// 桌面版通过启动器把它指到工作区的 .data/，避免往 C 盘写配置与日志。
+// 必须在 requestSingleInstanceLock / app ready 之前设置。
+const dataDirOverride = process.env['AMADEUS_DATA_DIR']
+if (dataDirOverride && dataDirOverride.length > 0) {
+  try {
+    mkdirSync(dataDirOverride, { recursive: true })
+    app.setPath('userData', dataDirOverride)
+  } catch (e) {
+    console.error('[amadeus] 设置数据目录失败，回落到系统默认路径', e)
+  }
+}
 
 // 单实例：重复启动只会把已有窗口叫出来
 if (!app.requestSingleInstanceLock()) {
@@ -22,7 +36,8 @@ if (!app.requestSingleInstanceLock()) {
     log('info', 'Amadeus 启动', {
       version: app.getVersion(),
       electron: process.versions.electron,
-      chrome: process.versions.chrome
+      chrome: process.versions.chrome,
+      userData: app.getPath('userData')
     })
 
     registerIpc()
