@@ -1,15 +1,16 @@
 import type { AssetsInfo } from '../../shared/api'
-import { hitTest as hitModel, isMounted, layout, mountLive2D } from './live2d'
+import { destroyLive2D, hitTest as hitModel, isMounted, layout, mountLive2D } from './live2d'
 
 const api = window.amadeus
 
 const stage = document.getElementById('stage') as HTMLDivElement
-const canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 const card = document.getElementById('character') as HTMLDivElement
 const cardName = document.getElementById('card-name') as HTMLDivElement
 const cardSub = document.getElementById('card-sub') as HTMLDivElement
 const hud = document.getElementById('hud') as HTMLDivElement
 const bubble = document.getElementById('bubble') as HTMLDivElement
+
+let canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 
 let ignoring = true
 let dragging = false
@@ -47,7 +48,6 @@ window.addEventListener('mousemove', (e) => {
   setIgnore(!hitAt(e.clientX, e.clientY))
 })
 
-// 鼠标离开窗口：必须恢复穿透，否则透明区域会挡住桌面
 window.addEventListener('mouseout', (e) => {
   if (dragging) return
   if (e.relatedTarget === null) setIgnore(true)
@@ -78,7 +78,7 @@ function endDrag(e: PointerEvent): void {
   try {
     stage.releasePointerCapture(e.pointerId)
   } catch {
-    // 指针已释放
+    /* 指针已释放 */
   }
   api.dragEnd()
 }
@@ -144,7 +144,7 @@ function tick(): void {
   requestAnimationFrame(tick)
 }
 
-// ---------------- 启动 ----------------
+// ---------------- 模型加载 / 切换 ----------------
 
 function showCard(name: string, sub: string): void {
   card.hidden = false
@@ -152,6 +152,47 @@ function showCard(name: string, sub: string): void {
   cardSub.textContent = sub
   canvas.style.display = 'none'
 }
+
+/** 切换模型时换一块干净的 canvas，避免复用已销毁的 WebGL 上下文 */
+function replaceCanvas(): HTMLCanvasElement {
+  const next = document.createElement('canvas')
+  next.id = 'stage-canvas'
+  canvas.replaceWith(next)
+  canvas = next
+  return next
+}
+
+async function loadModel(info: AssetsInfo, wantedId: string | null): Promise<void> {
+  const model =
+    info.models.find((m) => m.id === wantedId && m.available) ??
+    info.models.find((m) => m.id === info.selectedId && m.available) ??
+    info.models.find((m) => m.available)
+
+  if (!model) {
+    showCard('未找到可用模型', '请按 assets/README.md 放置模型')
+    api.log('warn', `清单里没有可用模型（资源根：${info.root}）`)
+    return
+  }
+
+  showCard(model.name, '加载中…')
+  destroyLive2D()
+  const el = replaceCanvas()
+
+  try {
+    const size = await mountLive2D(el, info, model)
+    el.style.display = 'block'
+    card.hidden = true
+    api.fitWindow(size)
+    layout()
+    api.log('info', `模型已加载：${model.name} ${size.width}×${size.height}`)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    showCard('模型加载失败', msg)
+    api.log('error', `模型加载失败（${model.name}）：${msg}`)
+  }
+}
+
+// ---------------- 启动 ----------------
 
 async function boot(): Promise<void> {
   api.setIgnoreMouse(true)
@@ -165,34 +206,16 @@ async function boot(): Promise<void> {
 
   api.log(
     'info',
-    `资源：${info.models.length} 个模型，可用 ${info.models.filter((m) => m.available).length} 个，Cubism4=${info.cubism4} Cubism2=${info.cubism2}`
+    `资源：${info.models.length} 个模型，可用 ${info.models.filter((m) => m.available).length} 个，当前 ${info.selectedId}`
   )
 
-  const model =
-    info.models.find((m) => m.id === info.defaultId && m.available) ??
-    info.models.find((m) => m.available)
-
-  if (!model) {
-    showCard('未找到可用模型', '请按 assets/README.md 放置模型')
-    api.log('warn', `清单里没有可用模型（资源根：${info.root}）`)
-    return
-  }
-
-  showCard(model.name, '加载中…')
-
-  try {
-    const size = await mountLive2D(canvas, info, model)
-    canvas.style.display = 'block'
-    card.hidden = true
-    api.fitWindow(size)
-    layout()
-    api.log('info', `模型已加载：${model.name} ${size.width}×${size.height}`)
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    showCard('模型加载失败', msg)
-    api.log('error', `模型加载失败：${msg}`)
-  }
+  await loadModel(info, info.selectedId)
 }
+
+api.onModelChanged((id) => {
+  api.log('info', `收到模型切换通知：${id ?? '(默认)'}`)
+  void api.getAssets().then((info) => loadModel(info, id))
+})
 
 window.addEventListener('resize', () => {
   layout()

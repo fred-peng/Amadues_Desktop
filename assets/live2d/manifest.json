@@ -1,11 +1,25 @@
 {
-  "default": "hiyori",
+  "default": "kurisu-new",
   "models": [
     {
-      "id": "hiyori",
-      "name": "Hiyori（官方示例模型）",
-      "dir": "hiyori",
-      "entry": "Hiyori.model3.json",
+      "id": "kurisu-new",
+      "name": "红莉栖 · 新版（2048 / 10 表情 / 15 动作）",
+      "dir": "kurisu-new",
+      "entry": "kurisu.model3.json",
+      "scale": 1
+    },
+    {
+      "id": "amadeus-v1",
+      "name": "Amadeus V1（1024 / 1 动作）",
+      "dir": "amadeus-v1",
+      "entry": "amadeusV1.model3.json",
+      "scale": 1
+    },
+    {
+      "id": "kurisu-c2",
+      "name": "红莉栖 · 经典（Cubism 2 / 2048）",
+      "dir": "kurisu-c2",
+      "entry": "kurisu.model.json",
       "scale": 1
     }
   ]

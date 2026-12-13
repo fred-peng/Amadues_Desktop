@@ -11,6 +11,9 @@ const api: AmadeusApi = {
   setConfig: (patch: Partial<AppConfig>) =>
     ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>,
   getAssets: () => ipcRenderer.invoke('assets:info') as Promise<AssetsInfo>,
+  onModelChanged: (cb: (id: string | null) => void) => {
+    ipcRenderer.on('model:changed', (_e, id: string | null) => cb(id))
+  },
   log: (level, message) => ipcRenderer.send('renderer:log', level, message)
 }
 

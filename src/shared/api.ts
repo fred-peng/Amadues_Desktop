@@ -9,6 +9,8 @@ export interface AppConfig {
     height: number
   }
   alwaysOnTop: boolean
+  /** 选中的 Live2D 模型 id；null 表示用清单里的 default */
+  modelId: string | null
 }
 
 export type LogLevel = 'info' | 'warn' | 'error'
@@ -26,7 +28,10 @@ export interface AssetModel {
 export interface AssetsInfo {
   root: string
   models: AssetModel[]
+  /** 清单声明的默认 id */
   defaultId: string | null
+  /** 实际会加载的 id（配置优先） */
+  selectedId: string | null
   /** Cubism 4 运行时是否存在 */
   cubism4: boolean
   /** Cubism 2 运行时是否存在 */
@@ -47,5 +52,7 @@ export interface AmadeusApi {
   setConfig: (patch: Partial<AppConfig>) => Promise<AppConfig>
   /** 读取模型清单与运行时可用性 */
   getAssets: () => Promise<AssetsInfo>
+  /** 主进程切换模型后通知渲染进程重新加载 */
+  onModelChanged: (cb: (id: string | null) => void) => void
   log: (level: LogLevel, message: string) => void
 }

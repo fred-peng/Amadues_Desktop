@@ -1,11 +1,77 @@
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
-import { join } from 'node:path'
 import trayIconB64 from './assets/tray-icon.b64?raw'
 import { log, logPath } from './logger'
 import { loadConfig } from './config'
+import { resolveAssets } from './assets'
+import { selectModel } from './ipc'
 import { resetPosition, setAlwaysOnTop, setQuitting, showAndFocus, toggleVisible } from './window'
 
 let tray: Tray | null = null
+
+async function buildMenu(): Promise<Menu> {
+  const config = await loadConfig()
+  const assets = resolveAssets(config)
+  const current = assets.selectedId
+
+  const modelItems = assets.models
+    .filter((m) => m.available)
+    .map((m) => ({
+      label: m.name,
+      type: 'radio' as const,
+      checked: m.id === current,
+      click: async (): Promise<void> => {
+        const ok = await selectModel(m.id)
+        if (!ok) log('warn', '托盘切换模型失败', { id: m.id })
+        await rebuildMenu()
+      }
+    }))
+
+  return Menu.buildFromTemplate([
+    { label: '显示 / 收起', click: () => toggleVisible() },
+    { label: '聚焦窗口', click: () => showAndFocus() },
+    { type: 'separator' },
+    {
+      label: '角色模型',
+      submenu:
+        modelItems.length > 0 ? modelItems : [{ label: '（未找到可用模型）', enabled: false }]
+    },
+    { type: 'separator' },
+    {
+      label: '窗口置顶',
+      type: 'checkbox',
+      checked: config.alwaysOnTop,
+      click: async (item): Promise<void> => {
+        await setAlwaysOnTop(item.checked)
+        await rebuildMenu()
+      }
+    },
+    { label: '重置位置', click: () => void resetPosition() },
+    { type: 'separator' },
+    {
+      label: '打开日志目录',
+      click: () => {
+        const p = logPath()
+        if (p) shell.showItemInFolder(p)
+        else void shell.openPath(app.getPath('userData'))
+      }
+    },
+    { label: '打开数据目录', click: () => void shell.openPath(app.getPath('userData')) },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: () => {
+        setQuitting(true)
+        app.quit()
+      }
+    }
+  ])
+}
+
+/** 菜单里的勾选状态会变，切换后重建 */
+export async function rebuildMenu(): Promise<void> {
+  if (!tray) return
+  tray.setContextMenu(await buildMenu())
+}
 
 export async function createTray(): Promise<void> {
   const b64 = trayIconB64.trim()
@@ -18,57 +84,11 @@ export async function createTray(): Promise<void> {
   tray = new Tray(image.resize({ width: 16, height: 16 }))
   tray.setToolTip('Amadeus')
   tray.on('click', () => toggleVisible())
-
-  const cfg = await loadConfig()
-  let alwaysOnTop = cfg.alwaysOnTop
-
-  const menu = Menu.buildFromTemplate([
-    { label: '显示 / 收起', click: () => toggleVisible() },
-    { label: '聚焦窗口', click: () => showAndFocus() },
-    { type: 'separator' },
-    {
-      label: '窗口置顶',
-      type: 'checkbox',
-      checked: alwaysOnTop,
-      click: async (item) => {
-        alwaysOnTop = item.checked
-        await setAlwaysOnTop(item.checked)
-      }
-    },
-    { label: '重置位置', click: () => void resetPosition() },
-    { type: 'separator' },
-    {
-      label: '打开日志目录',
-      click: () => {
-        const p = logPath()
-        if (p) shell.showItemInFolder(p)
-        else shell.openPath(app.getPath('userData'))
-      }
-    },
-    {
-      label: '打开数据目录',
-      click: () => void shell.openPath(app.getPath('userData'))
-    },
-    { type: 'separator' },
-    {
-      label: '退出',
-      click: () => {
-        setQuitting(true)
-        app.quit()
-      }
-    }
-  ])
-
-  tray.setContextMenu(menu)
+  tray.setContextMenu(await buildMenu())
   log('info', '托盘已创建')
 }
 
 export function destroyTray(): void {
   tray?.destroy()
   tray = null
-}
-
-// 供 future 使用：数据目录路径
-export function dataDir(): string {
-  return join(app.getPath('userData'))
 }

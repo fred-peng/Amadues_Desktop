@@ -8,7 +8,8 @@ export type { AppConfig }
 const DEFAULT_CONFIG: AppConfig = {
   version: 1,
   window: { x: null, y: null, width: 380, height: 560 },
-  alwaysOnTop: true
+  alwaysOnTop: true,
+  modelId: null
 }
 
 let cache: AppConfig | null = null

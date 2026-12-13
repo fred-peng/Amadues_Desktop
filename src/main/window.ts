@@ -199,6 +199,12 @@ export function toggleVisible(): void {
   else win.show()
 }
 
+/** 通知渲染进程切换模型（主进程已经写好配置） */
+export function notifyModelChanged(id: string | null): void {
+  if (!win || win.isDestroyed()) return
+  win.webContents.send('model:changed', id)
+}
+
 /** 按模型实际尺寸调整窗口，并以「底边中点」为锚点，避免角色跳位 */
 export function fitWindow(size: { width: number; height: number }): void {
   if (!win) return
