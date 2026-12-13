@@ -18,12 +18,16 @@ const DEFAULT_CONFIG: AppConfig = {
     maxTokens: 400
   },
   tts: {
-    provider: 'fish',
+    provider: 'siliconflow',
+    model: 'FunAudioLLM/CosyVoice2-0.5B',
+    format: 'mp3',
     fishApiKey: '',
-    // 社区里的红莉栖音色（未验证，可在 fish.audio 上换成自己喜欢的）
+    // 社区里的红莉栖音色（fish.audio，国内连不上，留作备用）
     referenceId: 'b450b19370434173b121446057622e9b',
-    model: 's2.1-pro',
-    format: 'mp3'
+    siliconflowApiKey: '',
+    siliconflowVoice: '',
+    refAudioPath: '',
+    refTextPath: ''
   }
 }
 

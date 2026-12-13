@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron'
 import type { AppConfig } from '../shared/api'
-import { synthesize, ttsSettings } from './tts'
+import { saveConfig } from './config'
+import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
 import { log } from './logger'
 
 /**
@@ -29,7 +30,6 @@ export function splitSentences(text: string, maxLen = 48): string[] {
       out.push(part)
       continue
     }
-    // 太长就按逗号再拆，还不行就硬切
     let rest = part
     while (rest.length > maxLen) {
       let cut = -1
@@ -69,6 +69,23 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
     if (!win.isDestroyed()) win.webContents.send(channel, payload)
   }
 
+  // 硅基流动必须先上传参考音频拿到音色 uri；只做一次，之后缓存在配置里
+  let voice = settings.provider === 'siliconflow' ? settings.sfVoice : ''
+  if (settings.provider === 'siliconflow' && voice.length === 0) {
+    log('info', '首次朗读：正在克隆音色（上传参考音频）…')
+    try {
+      voice = await cloneSiliconflowVoice(settings)
+      await saveConfig({ tts: { ...config.tts, siliconflowVoice: voice } })
+      log('info', '音色克隆完成', { voice })
+    } catch (e) {
+      send('speech:error', e instanceof Error ? e.message : String(e))
+      running = false
+      return
+    }
+  }
+
+  if (mySession !== session) return
+
   send('speech:start', { total: sentences.length, provider: settings.provider })
   log('info', '开始朗读', { sentences: sentences.length, provider: settings.provider })
 
@@ -76,7 +93,7 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
     if (mySession !== session) return
     const sentence = sentences[i]
     try {
-      const audio = await synthesize(sentence, settings)
+      const audio = await synthesize(sentence, settings, voice)
       if (mySession !== session) return
       if (!audio) continue
       send('speech:audio', {

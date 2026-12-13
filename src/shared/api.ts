@@ -10,12 +10,25 @@ export interface LlmConfig {
 }
 
 export interface TtsConfig {
-  provider: 'fish' | 'mock' | 'none'
+  provider: 'siliconflow' | 'fish' | 'mock' | 'none'
+  /** 当前 provider 使用的模型名 */
+  model: string
+  format: 'mp3' | 'wav'
+
+  // Fish Audio
   /** 主进程保存；下发渲染进程时会被抹掉 */
   fishApiKey: string
   referenceId: string
-  model: string
-  format: 'mp3' | 'wav'
+
+  // 硅基流动
+  /** 主进程保存；下发渲染进程时会被抹掉 */
+  siliconflowApiKey: string
+  /** 克隆成功后拿到的音色 uri，缓存起来避免重复上传 */
+  siliconflowVoice: string
+
+  // 克隆用的参考音频（留空则用 assets/voice/ 下的默认文件）
+  refAudioPath: string
+  refTextPath: string
 }
 
 export interface AppConfig {

@@ -82,14 +82,19 @@ cp .env.example .env
 
 ### 配置语音（B4）
 
-在 `.env` 里加 Fish Audio 的 Key：
+语音走**硅基流动**（国内可访问，有免费额度，支持零样本音色克隆）：
 
 ```bash
-AMADEUS_FISH_API_KEY=你的key
-# 可选：换音色 / 换模型
-# AMADEUS_TTS_REFERENCE_ID=...
-# AMADEUS_TTS_MODEL=s2.1-pro
+AMADEUS_SILICONFLOW_API_KEY=sk-...
+# 可选：换模型
+# AMADEUS_TTS_MODEL=FunAudioLLM/CosyVoice2-0.5B
 ```
+
+参考音频在 `assets/voice/kurisu-ja.wav`（10 秒日语）+ 对应转写 `kurisu-ja.txt`，
+两者都不入库。**首次朗读会自动上传参考音频克隆音色**，拿到的 `uri` 会被缓存进
+`.data/config.json` 的 `tts.siliconflowVoice`，之后不再重复上传。
+
+想换音色：换掉 `assets/voice/` 里的两个文件，清空 `tts.siliconflowVoice`，重启即可。
 
 **没有 Key 也能先验证链路**：把 `AMADEUS_TTS_PROVIDER=mock` 打开，
 她会用一段合成的"哔哔"声代替语音，但播放、口型、打断全部照常工作。

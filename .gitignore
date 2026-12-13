@@ -29,6 +29,8 @@ launcher-*.txt
 # 运行时资源：模型与 Cubism 运行时不可分发，仅本地自用
 /assets/live2d/*/
 /assets/runtime/
+# 声优参考音频同样不可分发
+/assets/voice/
 
 # 系统与编辑器
 .DS_Store

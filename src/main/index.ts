@@ -61,8 +61,10 @@ if (!app.requestSingleInstanceLock()) {
       log('info', '语音配置', {
         provider: config.tts.provider,
         model: config.tts.model,
-        referenceId: config.tts.referenceId,
-        hasKey: ttsSettings(config).apiKey.length > 0
+        hasKey:
+          config.tts.provider === 'siliconflow'
+            ? ttsSettings(config).sfApiKey.length > 0
+            : ttsSettings(config).fishApiKey.length > 0
       })
     } catch (e) {
       log('warn', '读取对话配置失败', e instanceof Error ? e.message : e)
