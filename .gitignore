@@ -18,10 +18,13 @@ vendor/
 *.key
 
 # 运行数据与缓存
+.data/
 tmp/
 .cache/
 logs/
 *.log
+launch-mode.txt
+launcher-*.txt
 
 # 系统与编辑器
 .DS_Store

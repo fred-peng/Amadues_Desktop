@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amadeus</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div id="hud" class="hud" hidden></div>
+      <div id="bubble" class="bubble" hidden></div>
+
+      <div id="character" class="character" title="拖动移动 · 双击说话">
+        <div class="card">
+          <div class="mark">A</div>
+          <div class="meta">
+            <div class="name">Amadeus</div>
+            <div class="sub">立绘占位 · B2 接入 Live2D</div>
+          </div>
+          <div class="dot"></div>
+        </div>
+      </div>
+
+      <div class="tag">B1 · 占位（按 D 看调试面板）</div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

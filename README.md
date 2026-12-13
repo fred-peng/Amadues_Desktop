@@ -33,11 +33,64 @@ Live2D 立绘 + 日语语音 + 中文对话，无边框透明窗口，始终置�
 python tools/arch_diagram.py
 ```
 
+## 运行（开发）
+
+```bash
+npm install      # 首次
+npm run dev      # 开发模式（热更新）
+npm run app      # 跑构建产物
+npm run build    # 构建到 out/
+npm run typecheck
+```
+
+**最省事**：双击根目录的 `start.cmd`。它会：
+
+1. 缺依赖/缺构建时自动补；
+2. 按 `默认沙箱 → --disable-gpu-sandbox → --no-sandbox → --no-sandbox --disable-gpu` 逐级尝试，直到能启动；
+3. 把成功的那一档写进 `launch-mode.txt`，下次直接复用；
+4. 结束时停住并打印退出码与日志尾部。
+
+启动失败时看根目录的 `launcher.log` 和 `%APPDATA%\amadeus-desktop\logs\`。
+
+启动后：
+
+- 角色默认在**主屏底部居中**，可拖动，位置会记住
+- 空白处**鼠标穿透**，不挡桌面图标；移到角色身上才接管点击
+- 按 `D` 打开调试面板（穿透状态 / FPS / 命中测试）
+- 双击角色说一句话（占位）
+- 托盘图标：显示收起、置顶开关、重置位置、打开日志/数据目录、退出
+- 全局快捷键 `Ctrl+Alt+A` 显示/收起
+- `Alt+F4` 只会收进托盘，真正退出走托盘菜单
+
+日志与配置在**工作区的 `.data\`**（`logs/`、`config.json`），已加入 `.gitignore`，
+不会写到 C 盘。可用环境变量 `AMADEUS_DATA_DIR` 覆盖。
+
+### 已知环境限制
+
+- **项目目录带「低完整性」标签时，Chromium 应用必崩**。本仓库所在的
+  `E:\deepseek\dsh_workflow` 被 DSH 的 workspace-write 打了
+  `Mandatory Label\Low Mandatory Level`，且可继承。放在这个树里的 Electron 应用会：
+  1. 沙箱初始化检查失败 → `0x80000003`（STATUS_BREAKPOINT，进程 int3 自杀）
+  2. 加 `--no-sandbox` 绕过第一道检查 → 继续死在 crashpad → `0xFFFF7003`（-36861）
+  3. 表现是：不执行任何 JS、不建 `userData`、几乎无输出
+
+  因此 `start.cmd` 会先把运行时镜像到 `E:\deepseek\AmadeusRun`（工作区上两级，标签之外）再启动，
+  应用数据则通过 `AMADEUS_DATA_DIR` 指回工作区的 `.data\`。
+  **如果把仓库移到不带低完整性标签的目录，这层镜像就不再必要。**
+- **不能在 DSH 这类低完整性（Low IL）shell 里启动 GUI**：低完整性进程写不了 `%APPDATA%`，Chromium 的沙箱与崩溃上报也起不来。请从资源管理器或普通终端（中完整性）启动。
+- DSH 会给子进程注入 `ELECTRON_RUN_AS_NODE=1`，这会让 Electron 退化成纯 Node 运行（`electron.app` 为 undefined）。若在 DSH 终端里调试，先 `Remove-Item Env:ELECTRON_RUN_AS_NODE`。
+- 在受限环境里可用 `--no-sandbox` 让 Chromium 起来，但正常桌面环境**不要**加这个参数。
+
 ## 目录结构
 
 ```
 design/          设计文档（按块编号）
+src/main/        主进程：窗口、托盘、IPC、配置、日志
+src/preload/     contextBridge 桥接
+src/renderer/    渲染进程：占位立绘、命中测试、拖拽
+src/shared/      主/渲染共享的类型契约
 tools/           生成脚本（架构图等）
+resources/       图标等打包资源
 vendor/          第三方插件本地副本（不入库，见下）
 ```
 
