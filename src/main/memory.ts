@@ -124,6 +124,32 @@ export function clearMemory(): Promise<void> {
   return flush()
 }
 
+/** 设置窗口用的记忆快照 */
+export function memorySnapshot(): { facts: string[]; summary: string; turns: number } {
+  return { facts: [...data.facts], summary: data.summary, turns: data.history.length }
+}
+
+/** 导出成 markdown，供用户自己留存 */
+export function exportTranscript(): string {
+  const now = new Date().toLocaleString()
+  const lines: string[] = ['# Amadeus 对话导出', '', `导出时间：${now}`, '']
+
+  if (data.facts.length > 0) {
+    lines.push('## 长期记忆', '')
+    for (const fact of data.facts) lines.push(`- ${fact}`)
+    if (data.summary.length > 0) lines.push('', `最近：${data.summary}`)
+    lines.push('')
+  }
+
+  lines.push('## 对话', '')
+  for (const turn of data.history) {
+    lines.push(`${turn.role === 'user' ? '你' : '红莉栖'}：${turn.content}`)
+    lines.push('')
+  }
+
+  return lines.join('\n')
+}
+
 /**
  * 后台整理记忆：提取稳定事实 + 一句话摘要。
  * 尽力而为，失败只记日志，绝不影响对话。

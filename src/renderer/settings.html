@@ -60,6 +60,34 @@
       </section>
 
       <section>
+        <h2>行为</h2>
+        <label class="checkbox">
+          <input id="auto-launch" type="checkbox" />
+          <span>开机自启（默认关闭，需要你自己打开）</span>
+        </label>
+        <label class="checkbox">
+          <input id="close-to-tray" type="checkbox" />
+          <span>关闭窗口时收进托盘（关掉则关闭即退出）</span>
+        </label>
+        <label>
+          <span>全局快捷键</span>
+          <input id="shortcut" type="text" placeholder="CommandOrControl+Alt+A，留空表示不注册" />
+        </label>
+      </section>
+
+      <section>
+        <h2>数据</h2>
+        <div class="path-row">
+          <code id="memory-info">（读取中…）</code>
+        </div>
+        <div class="row">
+          <button id="btn-export" type="button" class="secondary">导出对话</button>
+          <button id="btn-clear-memory" type="button" class="secondary">清空记忆</button>
+          <button id="btn-logs" type="button" class="secondary">查看日志</button>
+        </div>
+      </section>
+
+      <section>
         <h2>调试</h2>
         <label class="checkbox">
           <input id="perf" type="checkbox" />

@@ -1,4 +1,5 @@
-import { ipcMain, app } from 'electron'
+import { app, dialog, ipcMain } from 'electron'
+import { promises as fs } from 'node:fs'
 import { llmApiKey, loadConfig, redactConfig, saveConfig } from './config'
 import {
   dragEnd,
@@ -9,14 +10,18 @@ import {
   isIgnoringMouse,
   notifyModelChanged,
   setChatMode,
+  setCloseToTray,
   setIgnoreMouse
 } from './window'
 import { resolveAssets } from './assets'
 import { cancelChat, chatHistory, sendUserMessage } from './chat'
-import { openPath } from './settings-window'
+import { openLogsWindow, openPath } from './settings-window'
 import { stopSpeaking } from './speech'
 import { assetsRoot } from './protocol'
 import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
+import { clearMemory, exportTranscript, memorySnapshot } from './memory'
+import { applyAutoLaunch, autoLaunchEffective, registerGlobalShortcut } from './behavior'
+import { latestLogFile, tailLogs } from './logs'
 import { log } from './logger'
 import type {
   AppConfig,
@@ -49,7 +54,14 @@ async function settingsView(): Promise<SettingsView> {
       voiceSet: config.tts.siliconflowVoice.length > 0
     },
     debug: { perf: config.debug.perf },
-    paths: { data: app.getPath('userData'), assets: assetsRoot() }
+    behavior: { ...config.behavior },
+    memory: memorySnapshot(),
+    paths: {
+      data: app.getPath('userData'),
+      assets: assetsRoot(),
+      logFile: latestLogFile()
+    },
+    autoLaunchEffective: autoLaunchEffective()
   }
 }
 
@@ -86,9 +98,49 @@ async function applySettingsPatch(patch: SettingsPatch): Promise<SettingsView> {
     next.debug = { perf: patch.debug.perf }
   }
 
+  if (patch.behavior) {
+    const behavior = { ...config.behavior, ...patch.behavior }
+    if (typeof behavior.globalShortcut === 'string') {
+      behavior.globalShortcut = behavior.globalShortcut.trim().slice(0, 64)
+    }
+    behavior.autoLaunch = behavior.autoLaunch === true
+    behavior.closeToTray = behavior.closeToTray === true
+    next.behavior = behavior
+  }
+
   await saveConfig(next)
+
+  // 行为项需要立刻生效，而不只是写进配置
+  if (next.behavior) {
+    setCloseToTray(next.behavior.closeToTray)
+    if (patch.behavior?.globalShortcut !== undefined) {
+      registerGlobalShortcut(next.behavior.globalShortcut)
+    }
+    if (patch.behavior?.autoLaunch !== undefined) {
+      applyAutoLaunch(next.behavior.autoLaunch)
+    }
+  }
+
   log('info', '设置已保存')
   return settingsView()
+}
+
+/** 导出对话：让用户选保存位置，返回路径（取消返回 null） */
+async function exportChatFile(): Promise<string | null> {
+  const win = getWin()
+  const stamp = new Date().toISOString().slice(0, 10)
+  const options = {
+    title: '导出对话',
+    defaultPath: `amadeus-chat-${stamp}.md`,
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  }
+  const result = win
+    ? await dialog.showSaveDialog(win, options)
+    : await dialog.showSaveDialog(options)
+  if (result.canceled || !result.filePath) return null
+  await fs.writeFile(result.filePath, exportTranscript(), 'utf8')
+  log('info', '对话已导出', { file: result.filePath })
+  return result.filePath
 }
 
 /** 用当前配置合成一句试用语音 */
@@ -205,6 +257,24 @@ export function registerIpc(): void {
   ipcMain.on('app:open-path', (_e, which: string) => {
     openPath(which === 'logs' ? 'logs' : 'data')
   })
+
+  ipcMain.on('window:open-logs', () => openLogsWindow())
+
+  // ---------------- 日志与数据 ----------------
+
+  ipcMain.handle('logs:tail', (_e, count: number) =>
+    tailLogs(typeof count === 'number' ? count : 200)
+  )
+
+  ipcMain.handle('data:memory', () => memorySnapshot())
+
+  ipcMain.handle('data:clear-memory', async () => {
+    await clearMemory()
+    log('info', '记忆已清空')
+    return true
+  })
+
+  ipcMain.handle('data:export-chat', () => exportChatFile())
 
   ipcMain.on('renderer:log', (_e, level: LogLevel, message: string) => {
     const safeLevel: LogLevel = level === 'error' || level === 'warn' ? level : 'info'

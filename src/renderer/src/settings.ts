@@ -19,6 +19,13 @@ const pathData = document.getElementById('path-data') as HTMLElement
 const pathAssets = document.getElementById('path-assets') as HTMLElement
 const btnPreview = document.getElementById('btn-preview') as HTMLButtonElement
 const btnClearVoice = document.getElementById('btn-clear-voice') as HTMLButtonElement
+const btnLogs = document.getElementById('btn-logs') as HTMLButtonElement
+const btnExport = document.getElementById('btn-export') as HTMLButtonElement
+const btnClearMemory = document.getElementById('btn-clear-memory') as HTMLButtonElement
+const autoLaunch = document.getElementById('auto-launch') as HTMLInputElement
+const closeToTray = document.getElementById('close-to-tray') as HTMLInputElement
+const shortcutInput = document.getElementById('shortcut') as HTMLInputElement
+const memoryInfo = document.getElementById('memory-info') as HTMLElement
 const form = document.getElementById('form') as HTMLFormElement
 
 function setStatus(text: string, kind: '' | 'ok' | 'error' = ''): void {
@@ -43,6 +50,13 @@ function applyView(v: SettingsView): void {
   voiceState.textContent = v.tts.voiceSet
     ? '音色：已克隆'
     : '音色：未克隆（首次朗读会自动上传参考音频）'
+
+  autoLaunch.checked = v.behavior.autoLaunch
+  closeToTray.checked = v.behavior.closeToTray
+  shortcutInput.value = v.behavior.globalShortcut
+
+  const summary = v.memory.summary.length > 0 ? ` · ${v.memory.summary}` : ''
+  memoryInfo.textContent = `记忆：${v.memory.facts} 条长期事实 · ${v.memory.turns} 轮对话${summary}`
 
   pathData.textContent = v.paths.data
   pathAssets.textContent = v.paths.assets
@@ -77,7 +91,12 @@ form.addEventListener('submit', async (e) => {
         model: ttsModel.value,
         ...(ttsKey.value.trim().length > 0 ? { apiKey: ttsKey.value.trim() } : {})
       },
-      debug: { perf: perf.checked }
+      debug: { perf: perf.checked },
+      behavior: {
+        autoLaunch: autoLaunch.checked,
+        closeToTray: closeToTray.checked,
+        globalShortcut: shortcutInput.value.trim()
+      }
     })
     applyView(view)
     setStatus('已保存', 'ok')
@@ -119,5 +138,30 @@ btnClearVoice.addEventListener('click', async () => {
 
 document.getElementById('btn-open-data')?.addEventListener('click', () => api.openDataDir())
 document.getElementById('btn-open-logs')?.addEventListener('click', () => api.openLogDir())
+
+btnLogs.addEventListener('click', () => api.openLogsWindow())
+
+btnExport.addEventListener('click', async () => {
+  setStatus('正在导出…')
+  try {
+    const file = await api.exportChat()
+    if (file === null) setStatus('已取消')
+    else setStatus(`已导出：${file}`, 'ok')
+  } catch (e) {
+    setStatus(`导出失败：${String(e)}`, 'error')
+  }
+})
+
+btnClearMemory.addEventListener('click', async () => {
+  if (!window.confirm('清空长期记忆与对话历史？此操作不可撤销。')) return
+  setStatus('正在清空…')
+  try {
+    await api.memoryClear()
+    await load()
+    setStatus('记忆已清空', 'ok')
+  } catch (e) {
+    setStatus(`清空失败：${String(e)}`, 'error')
+  }
+})
 
 void load()

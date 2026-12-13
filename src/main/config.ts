@@ -31,6 +31,12 @@ const DEFAULT_CONFIG: AppConfig = {
   },
   debug: {
     perf: false
+  },
+  behavior: {
+    // 默认关闭：开机自启必须由用户显式打开
+    autoLaunch: false,
+    closeToTray: true,
+    globalShortcut: 'CommandOrControl+Alt+A'
   }
 }
 
@@ -51,7 +57,8 @@ export async function loadConfig(): Promise<AppConfig> {
       window: { ...DEFAULT_CONFIG.window, ...(parsed.window ?? {}) },
       llm: { ...DEFAULT_CONFIG.llm, ...(parsed.llm ?? {}) },
       tts: { ...DEFAULT_CONFIG.tts, ...(parsed.tts ?? {}) },
-      debug: { ...DEFAULT_CONFIG.debug, ...(parsed.debug ?? {}) }
+      debug: { ...DEFAULT_CONFIG.debug, ...(parsed.debug ?? {}) },
+      behavior: { ...DEFAULT_CONFIG.behavior, ...(parsed.behavior ?? {}) }
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值
@@ -69,7 +76,8 @@ export async function saveConfig(patch: Partial<AppConfig>): Promise<AppConfig> 
     window: { ...cur.window, ...(patch.window ?? {}) },
     llm: { ...cur.llm, ...(patch.llm ?? {}) },
     tts: { ...cur.tts, ...(patch.tts ?? {}) },
-    debug: { ...cur.debug, ...(patch.debug ?? {}) }
+    debug: { ...cur.debug, ...(patch.debug ?? {}) },
+    behavior: { ...cur.behavior, ...(patch.behavior ?? {}) }
   }
   cache = next
   const p = configPath()

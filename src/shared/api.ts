@@ -36,6 +36,15 @@ export interface DebugConfig {
   perf: boolean
 }
 
+export interface BehaviorConfig {
+  /** 开机自启（默认关闭，需要用户显式打开） */
+  autoLaunch: boolean
+  /** 关闭窗口时收进托盘；关掉则关闭即退出 */
+  closeToTray: boolean
+  /** 全局快捷键，空字符串表示不注册 */
+  globalShortcut: string
+}
+
 export interface AppConfig {
   version: number
   window: {
@@ -50,6 +59,7 @@ export interface AppConfig {
   llm: LlmConfig
   tts: TtsConfig
   debug: DebugConfig
+  behavior: BehaviorConfig
 }
 
 export interface SpeechAudioChunk {
@@ -75,7 +85,11 @@ export interface SettingsView {
     voiceSet: boolean
   }
   debug: { perf: boolean }
-  paths: { data: string; assets: string }
+  behavior: BehaviorConfig
+  memory: { facts: string[]; turns: number; summary: string }
+  paths: { data: string; assets: string; logFile: string }
+  /** 开机自启是否真的生效（打包版与开发版行为不同） */
+  autoLaunchEffective: boolean
 }
 
 /** 保存时留空的字段表示"不修改" */
@@ -89,6 +103,18 @@ export interface SettingsPatch {
     clearVoice?: boolean
   }
   debug?: { perf?: boolean }
+  behavior?: Partial<BehaviorConfig>
+}
+
+export interface LogTail {
+  file: string
+  lines: string[]
+}
+
+export interface MemorySnapshot {
+  facts: string[]
+  summary: string
+  turns: number
 }
 
 export interface PreviewResult {
@@ -176,4 +202,12 @@ export interface AmadeusApi {
   settingsPreview: () => Promise<PreviewResult>
   openDataDir: () => void
   openLogDir: () => void
+  openLogsWindow: () => void
+
+  // ---- 日志与数据 ----
+  logsTail: (lines: number) => Promise<LogTail>
+  memorySnapshot: () => Promise<MemorySnapshot>
+  memoryClear: () => Promise<boolean>
+  /** 导出对话到用户选择的文件；取消返回 null */
+  exportChat: () => Promise<string | null>
 }
