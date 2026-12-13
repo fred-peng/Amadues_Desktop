@@ -14,6 +14,7 @@
     "dist": "electron-vite build && electron-builder --win nsis",
     "dist:portable": "electron-vite build && electron-builder --win portable",
     "dist:zip": "electron-vite build && electron-builder --win zip",
+    "dist:stage": "node scripts/stage-dist.mjs",
     "pack": "electron-vite build && electron-builder --dir",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check:launcher": "node --check scripts/launch.mjs"

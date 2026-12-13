@@ -187,6 +187,17 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
    静默执行一次刚生成的安装包来提取卸载程序，这一步在无 UAC 交互的会话里会
    卡住或返回错码。用 `dist:portable` / `dist:zip` 可以绕开。
 
+5. **产物不能放在带低完整性标签的目录里**。这个仓库位于 DSH 打过
+   `Low Mandatory Level` 的目录树，`dist/` 里的 exe 会继承该标签，Chromium
+   从这种路径启动会被直接中止——表现就是**双击没反应、也没有任何日志**。
+
+   ```bash
+   npm run dist:stage
+   ```
+
+   它会把 portable 产物和 `assets/` 复制到 `E:\deepseek\AmadeusApp`（标签之外），
+   从那里双击即可。默认目标可用 `AMADEUS_STAGE_DIR` 覆盖。
+
 ## 目录结构
 
 ```
