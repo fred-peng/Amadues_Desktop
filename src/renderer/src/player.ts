@@ -45,18 +45,27 @@ function rms(): number {
   return Math.sqrt(sum / buf.length)
 }
 
+/** 当前口型/音量电平（0~1），背景波形也读它 */
+let level = 0
+
+export function getLevel(): number {
+  return level
+}
+
 function startLipSync(): void {
   if (raf !== 0) return
   let smooth = 0
   const loop = (): void => {
     if (!playing) {
       setMouthOpen(0)
+      level = 0
       raf = 0
       return
     }
     // 语音 RMS 大约 0.02~0.25，放大后做一点非线性，让嘴型更明显
     const raw = Math.min(1, rms() * 6.5)
     smooth = smooth * 0.65 + raw * 0.35
+    level = smooth
     if (isMounted()) setMouthOpen(smooth)
     raf = requestAnimationFrame(loop)
   }

@@ -19,9 +19,9 @@ let modelSize: { width: number; height: number } | null = null
 export const CHAT_HEIGHT_MIN = 96
 export const CHAT_HEIGHT_MAX = 440
 
-/** 背景框给窗口留的边：左右各一份，顶部留给状态栏 */
+/** 背景框给窗口留的边：左右各一份，顶部留给状态栏 + 遥测条 */
 const FRAME_PAD_X = 12
-const FRAME_PAD_TOP = 26
+const FRAME_PAD_TOP = 44
 let frameOn = true
 
 /** 开关背景框：关掉时窗口不再预留边距 */

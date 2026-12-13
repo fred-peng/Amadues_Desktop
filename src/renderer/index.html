@@ -10,8 +10,15 @@
     <!-- 背景框：模拟 Amadeus 运行在终端屏幕上 -->
     <div id="frame" class="frame" aria-hidden="true">
       <div class="frame-bg"></div>
+      <div class="frame-grid"></div>
+      <div class="frame-rings">
+        <i class="r1"></i><i class="r2"></i><i class="r3"></i>
+        <i class="cross-h"></i><i class="cross-v"></i>
+      </div>
       <div class="frame-scan"></div>
       <div class="frame-sweep"></div>
+      <div class="frame-reticle p1"></div>
+      <div class="frame-reticle p2"></div>
       <div class="frame-header">
         <img id="frame-logo" class="frame-logo" alt="" />
         <span class="frame-title">AMADEUS</span>
@@ -20,6 +27,18 @@
           <span>SYSTEM ONLINE</span>
         </span>
       </div>
+      <div class="frame-tele">
+        <span class="tele">
+          <b>VOICE</b><i class="track"><i id="m-voice" class="fill"></i></i><em id="v-voice">--</em>
+        </span>
+        <span class="tele">
+          <b>MEM</b><i class="track"><i id="m-mem" class="fill"></i></i><em id="v-mem">--</em>
+        </span>
+        <span class="tele">
+          <b>TURN</b><i class="track"><i id="m-turn" class="fill"></i></i><em id="v-turn">--</em>
+        </span>
+      </div>
+      <div id="frame-wave" class="frame-wave"></div>
       <i class="frame-corner tl"></i>
       <i class="frame-corner tr"></i>
       <i class="frame-corner bl"></i>

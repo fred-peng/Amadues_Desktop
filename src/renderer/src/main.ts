@@ -8,7 +8,7 @@ import {
   mountLive2D,
   setExpression
 } from './live2d'
-import { enqueue as enqueueSpeech, isPlaying as isSpeaking, stop as stopSpeech } from './player'
+import { enqueue as enqueueSpeech, getLevel, isPlaying as isSpeaking, stop as stopSpeech } from './player'
 
 const api = window.amadeus
 
@@ -27,8 +27,73 @@ const chatInput = document.getElementById('chat-input') as HTMLInputElement
 const chatSend = document.getElementById('chat-send') as HTMLButtonElement
 const chatResize = document.getElementById('chat-resize') as HTMLDivElement
 const frameLogo = document.getElementById('frame-logo') as HTMLImageElement
+const waveEl = document.getElementById('frame-wave') as HTMLDivElement
 
 frameLogo.src = logoUrl
+
+// ---------------- 背景波形 ----------------
+
+const BAR_COUNT = 44
+const bars: HTMLDivElement[] = []
+const barHeights = new Array<number>(BAR_COUNT).fill(0)
+const levels = new Array<number>(BAR_COUNT).fill(0)
+
+for (let i = 0; i < BAR_COUNT; i++) {
+  const bar = document.createElement('i')
+  waveEl.appendChild(bar)
+  bars.push(bar as HTMLDivElement)
+}
+
+let waveAt = 0
+
+/** 把真实音频电平推成一条向左流动的波形；没声音时自然衰减成一条细线 */
+function tickWave(now: number): void {
+  requestAnimationFrame(tickWave)
+  if (now - waveAt < 33) return
+  waveAt = now
+
+  const level = getLevel()
+  levels.shift()
+  levels.push(level)
+
+  for (let i = 0; i < BAR_COUNT; i++) {
+    // 两端低、中间高，看起来更像一条完整的电平带
+    const shape = 0.45 + 0.55 * Math.sin((i / (BAR_COUNT - 1)) * Math.PI)
+    const target = 2 + levels[i] * shape * 40
+    const prev = barHeights[i]
+    const next = prev + (target - prev) * 0.45
+    if (Math.abs(next - prev) < 0.4) continue
+    barHeights[i] = next
+    bars[i].style.height = `${next.toFixed(1)}px`
+  }
+}
+
+// ---------------- 遥测条 ----------------
+
+function setMeter(id: 'voice' | 'mem' | 'turn', ratio: number, text: string): void {
+  const fill = document.getElementById(`m-${id}`) as HTMLElement | null
+  const value = document.getElementById(`v-${id}`) as HTMLElement | null
+  if (fill) fill.style.width = `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`
+  if (value) value.textContent = text
+}
+
+async function refreshTelemetry(): Promise<void> {
+  const [cfg, mem] = await Promise.all([
+    api.getConfig().catch(() => null),
+    api.memorySnapshot().catch(() => null)
+  ])
+  const provider = cfg?.tts?.provider ?? 'none'
+  const voiceOn =
+    provider === 'fish' ||
+    (provider === 'siliconflow' && (cfg?.tts?.siliconflowVoice ?? '').length > 0)
+  setMeter('voice', voiceOn ? 1 : provider === 'none' ? 0 : 0.35, voiceOn ? 'OK' : 'RAW')
+
+  const facts = mem?.facts?.length ?? 0
+  setMeter('mem', facts / 12, String(facts))
+
+  const turns = mem?.turns ?? 0
+  setMeter('turn', turns / 60, String(turns))
+}
 
 let canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
 
@@ -155,7 +220,9 @@ function openChat(): void {
 
 /** 按当前状态重新摆放模型（面板展开时把角色抬到面板之上） */
 function relayout(): void {
-  live2dLayout(chatOpen ? chatHeight : 0)
+  const inset = chatOpen ? chatHeight : 0
+  live2dLayout(inset)
+  document.documentElement.style.setProperty('--panel-h', `${inset}px`)
 }
 
 /** 打断并记录本地耗时（只有开了性能计时才写日志） */
@@ -285,6 +352,7 @@ api.onChatDone((full) => {
   }
   setStreaming(false)
   chatLog.scrollTop = chatLog.scrollHeight
+  void refreshTelemetry()
 })
 
 api.onChatError((message) => {
@@ -424,6 +492,9 @@ async function boot(): Promise<void> {
   )
 
   await loadModel(info, info.selectedId)
+
+  requestAnimationFrame(tickWave)
+  void refreshTelemetry()
 
   const history = await api.chatHistory().catch(() => [])
   if (history.length > 0) {

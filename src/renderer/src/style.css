@@ -52,6 +52,192 @@ body {
     radial-gradient(90% 50% at 50% -10%, rgba(255, 140, 90, 0.08), transparent 70%);
 }
 
+/* 网格：中轴压淡，边缘保留，避免穿过角色脸部 */
+.frame-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 110, 90, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 110, 90, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 60% 58% at 50% 46%,
+    rgba(0, 0, 0, 0.06) 28%,
+    #000 76%
+  );
+  mask-image: radial-gradient(ellipse 60% 58% at 50% 46%, rgba(0, 0, 0, 0.06) 28%, #000 76%);
+}
+
+/* 同心圆环 + 十字，像在扫描角色 */
+.frame-rings {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+}
+
+.frame-rings i {
+  position: absolute;
+  border: 1px solid rgba(255, 110, 90, 0.14);
+  border-radius: 50%;
+}
+
+.frame-rings .r1 {
+  width: 178px;
+  height: 178px;
+  left: -89px;
+  top: -89px;
+}
+
+.frame-rings .r2 {
+  width: 244px;
+  height: 244px;
+  left: -122px;
+  top: -122px;
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+.frame-rings .r3 {
+  width: 312px;
+  height: 312px;
+  left: -156px;
+  top: -156px;
+  opacity: 0.28;
+}
+
+.frame-rings .cross-h,
+.frame-rings .cross-v {
+  border: 0;
+  border-radius: 0;
+  background: rgba(255, 110, 90, 0.16);
+}
+
+.frame-rings .cross-h {
+  left: -60px;
+  top: 0;
+  width: 120px;
+  height: 1px;
+}
+
+.frame-rings .cross-v {
+  top: -60px;
+  left: 0;
+  width: 1px;
+  height: 120px;
+}
+
+/* 四角准星 */
+.frame-reticle {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  opacity: 0.75;
+}
+
+.frame-reticle::before,
+.frame-reticle::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 110, 90, 0.5);
+}
+
+.frame-reticle::before {
+  width: 100%;
+  height: 1px;
+  top: 50%;
+}
+
+.frame-reticle::after {
+  width: 1px;
+  height: 100%;
+  left: 50%;
+}
+
+.frame-reticle.p1 {
+  top: 76px;
+  left: 34px;
+}
+
+.frame-reticle.p2 {
+  top: 76px;
+  right: 34px;
+}
+
+/* 遥测条：真实数据，不是装饰 */
+.frame-tele {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  right: 0;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 11px;
+  border-bottom: 1px solid rgba(185, 75, 67, 0.14);
+  font-size: 7px;
+  letter-spacing: 1.1px;
+  color: rgba(255, 170, 155, 0.55);
+}
+
+.tele {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tele b {
+  font-weight: 600;
+  color: rgba(255, 186, 170, 0.62);
+}
+
+.tele .track {
+  position: relative;
+  width: 30px;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tele .fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #b94b43, #ff8a70);
+  transition: width 400ms ease;
+}
+
+.tele em {
+  font-style: normal;
+  color: rgba(255, 200, 185, 0.75);
+  min-width: 20px;
+}
+
+/* 语音波形：真实音频电平，贴在聊天面板上方 */
+.frame-wave {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--panel-h, 0px) + 10px);
+  height: 46px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  /* 刻意做淡：它是氛围，不该抢角色 */
+  opacity: 0.26;
+}
+
+.frame-wave i {
+  flex: 1 1 0;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(255, 128, 100, 0.95), rgba(185, 75, 67, 0.12));
+  will-change: height;
+}
+
 /* 细扫描线 */
 .frame-scan {
   position: absolute;
