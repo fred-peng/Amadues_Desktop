@@ -4,6 +4,9 @@ import type {
   AppConfig,
   AssetsInfo,
   ChatMessage,
+  PreviewResult,
+  SettingsPatch,
+  SettingsView,
   SpeechAudioChunk,
   SpeechStartInfo
 } from '../shared/api'
@@ -52,7 +55,14 @@ const api: AmadeusApi = {
   },
   onSpeechError: (cb: (message: string) => void) => {
     ipcRenderer.on('speech:error', (_e, message: string) => cb(message))
-  }
+  },
+
+  settingsGet: () => ipcRenderer.invoke('settings:get') as Promise<SettingsView>,
+  settingsSave: (patch: SettingsPatch) =>
+    ipcRenderer.invoke('settings:save', patch) as Promise<SettingsView>,
+  settingsPreview: () => ipcRenderer.invoke('settings:preview') as Promise<PreviewResult>,
+  openDataDir: () => ipcRenderer.send('app:open-path', 'data'),
+  openLogDir: () => ipcRenderer.send('app:open-path', 'logs')
 }
 
 contextBridge.exposeInMainWorld('amadeus', api)

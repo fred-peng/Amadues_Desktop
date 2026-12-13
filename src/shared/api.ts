@@ -65,6 +65,40 @@ export interface SpeechStartInfo {
   provider: string
 }
 
+/** 设置窗口读到的配置视图（密钥只报是否已配置） */
+export interface SettingsView {
+  llm: { baseUrl: string; model: string; hasKey: boolean; temperature: number }
+  tts: {
+    provider: TtsConfig['provider']
+    model: string
+    hasKey: boolean
+    voiceSet: boolean
+  }
+  debug: { perf: boolean }
+  paths: { data: string; assets: string }
+}
+
+/** 保存时留空的字段表示"不修改" */
+export interface SettingsPatch {
+  llm?: { baseUrl?: string; model?: string; apiKey?: string; temperature?: number }
+  tts?: {
+    provider?: TtsConfig['provider']
+    model?: string
+    apiKey?: string
+    /** 清掉已克隆的音色，下次朗读重新克隆 */
+    clearVoice?: boolean
+  }
+  debug?: { perf?: boolean }
+}
+
+export interface PreviewResult {
+  ok: boolean
+  message?: string
+  mime?: string
+  /** base64 */
+  data?: string
+}
+
 export type LogLevel = 'info' | 'warn' | 'error'
 
 export interface ChatMessage {
@@ -134,4 +168,12 @@ export interface AmadeusApi {
   onSpeechAudio: (cb: (chunk: SpeechAudioChunk) => void) => void
   onSpeechEnd: (cb: () => void) => void
   onSpeechError: (cb: (message: string) => void) => void
+
+  // ---- 设置 ----
+  settingsGet: () => Promise<SettingsView>
+  settingsSave: (patch: SettingsPatch) => Promise<SettingsView>
+  /** 用当前配置合成一句试听；音色还没克隆时会先克隆 */
+  settingsPreview: () => Promise<PreviewResult>
+  openDataDir: () => void
+  openLogDir: () => void
 }
