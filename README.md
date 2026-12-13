@@ -195,8 +195,13 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
    npm run dist:stage
    ```
 
-   它会把 portable 产物和 `assets/` 复制到 `E:\deepseek\AmadeusApp`（标签之外），
-   从那里双击即可。默认目标可用 `AMADEUS_STAGE_DIR` 覆盖。
+   它会把 `dist/win-unpacked` 和 `assets/` 复制成一份**绿色版**到
+   `E:\deepseek\AmadeusApp`（标签之外），双击其中的 `Amadeus.exe` 即可。
+   默认目标可用 `AMADEUS_STAGE_DIR` 覆盖。
+
+   之所以不用 portable 单文件：NSIS 自解压在部分机器上会报
+   `Error writing temporary file`（杀软拦截自解压很常见），
+   解压好的目录没有这个环节，最稳。
 
 ## 目录结构
 
