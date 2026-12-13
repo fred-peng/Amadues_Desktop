@@ -6,7 +6,7 @@ import type { AppConfig } from '../shared/api'
 export type { AppConfig }
 
 const DEFAULT_CONFIG: AppConfig = {
-  version: 1,
+  version: 2,
   window: { x: null, y: null, width: 380, height: 560 },
   alwaysOnTop: true,
   modelId: null,
@@ -20,7 +20,8 @@ const DEFAULT_CONFIG: AppConfig = {
   tts: {
     provider: 'siliconflow',
     model: 'FunAudioLLM/CosyVoice2-0.5B',
-    format: 'mp3',
+    // wav 无损：mp3 走的是 ~94kbps 的低码率，长句上能听出压缩感
+    format: 'wav',
     fishApiKey: '',
     // 社区里的红莉栖音色（fish.audio，国内连不上，留作备用）
     referenceId: 'b450b19370434173b121446057622e9b',
@@ -67,6 +68,12 @@ export async function loadConfig(): Promise<AppConfig> {
       behavior: { ...DEFAULT_CONFIG.behavior, ...(parsed.behavior ?? {}) },
       chat: { ...DEFAULT_CONFIG.chat, ...(parsed.chat ?? {}) },
       ui: { ...DEFAULT_CONFIG.ui, ...(parsed.ui ?? {}) }
+    }
+
+    // 迁移：早期版本默认用 mp3（~94kbps），长句能听出压缩感，改为无损 wav
+    if ((parsed.version ?? 1) < 2) {
+      cache.version = 2
+      if (cache.tts.format === 'mp3') cache.tts.format = 'wav'
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值

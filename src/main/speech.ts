@@ -2,7 +2,7 @@ import type { BrowserWindow } from 'electron'
 import type { AppConfig } from '../shared/api'
 import { saveConfig } from './config'
 import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
-import { matchClip, randomClip, readClip, type Clip } from './clips'
+import { randomClip, readClip, tokenizeWithClips, type Clip } from './clips'
 import { normalizeSpeech, splitSentences } from './format'
 import { perfLog } from './perf'
 import { log } from './logger'
@@ -36,8 +36,22 @@ export async function speak(
     return
   }
 
-  const sentences = splitSentences(text)
-  if (sentences.length === 0) return
+  // 先按台词库把句子拆成「原声片段 / 待合成文本」，再对文本切句。
+  // 顺序不能反：切句会把「助手じゃない！ 牧瀬紅莉栖！」劈成两句，整句就匹配不到了。
+  const items: Array<{ kind: 'clip'; clip: Clip } | { kind: 'tts'; text: string }> = []
+  for (const piece of tokenizeWithClips(text)) {
+    if (piece.kind === 'clip') {
+      items.push({ kind: 'clip', clip: piece.clip })
+    } else {
+      // 34 字以内：句子越长，零样本克隆越容易飘、尾音越糊
+      for (const sentence of splitSentences(piece.value, 34)) {
+        items.push({ kind: 'tts', text: sentence })
+      }
+    }
+  }
+  if (items.length === 0) return
+
+  const total = items.length
 
   stopSpeaking()
   const mySession = session
@@ -64,8 +78,8 @@ export async function speak(
 
   if (mySession !== session) return
 
-  send('speech:start', { total: sentences.length, provider: settings.provider })
-  log('info', '开始朗读', { sentences: sentences.length, provider: settings.provider })
+  send('speech:start', { total, provider: settings.provider })
+  log('info', '开始朗读', { items: total, provider: settings.provider })
 
   let firstAudioLogged = false
   const emit = (payload: unknown): void => {
@@ -76,36 +90,34 @@ export async function speak(
     }
   }
 
-  for (let i = 0; i < sentences.length; i++) {
+  for (let i = 0; i < items.length; i++) {
     if (mySession !== session) return
-    const sentence = sentences[i]
+    const item = items[i]
 
-    // 招牌台词优先用原声：克隆音色读固定台词始终差一口气
-    const clip = matchClip(sentence)
-    if (clip) {
-      const buf = readClip(clip)
+    if (item.kind === 'clip') {
+      const buf = readClip(item.clip)
       if (buf) {
         emit({
           seq: i,
-          total: sentences.length,
+          total,
           mime: 'audio/wav',
           data: buf.toString('base64')
         })
-        log('info', '使用原声台词', { id: clip.id, text: clip.text })
+        log('info', '使用原声台词', { id: item.clip.id, text: item.clip.text })
         continue
       }
     }
 
     try {
       // 命中不了原声才走合成，此时才做假名规范化（汉字名会被读错）
-      const ttsText = normalizeSpeech(sentence)
+      const ttsText = normalizeSpeech(item.kind === 'tts' ? item.text : '')
       if (ttsText.length === 0) continue
       const audio = await synthesize(ttsText, settings, voice)
       if (mySession !== session) return
       if (!audio) continue
       emit({
         seq: i,
-        total: sentences.length,
+        total,
         mime: audio.mime,
         data: audio.data.toString('base64')
       })
@@ -118,9 +130,9 @@ export async function speak(
   }
 
   if (mySession === session) {
-    send('speech:end', { total: sentences.length })
+    send('speech:end', { total })
     running = false
-    log('info', '朗读完成', { sentences: sentences.length })
+    log('info', '朗读完成', { items: total })
     perfLog('朗读总耗时', { total: performance.now() - t0 })
   }
 }
