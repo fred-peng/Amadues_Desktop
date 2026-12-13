@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { loadConfig, saveConfig } from './config'
-import { isIgnoringMouse, setIgnoreMouse, dragEnd, dragMove, dragStart } from './window'
+import { isIgnoringMouse, setIgnoreMouse, dragEnd, dragMove, dragStart, fitWindow } from './window'
+import { resolveAssets } from './assets'
 import { log } from './logger'
 import type { AppConfig, LogLevel } from '../shared/api'
 
@@ -31,6 +32,14 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle('window:state', () => ({ ignoring: isIgnoringMouse() }))
+
+  ipcMain.on('window:fit', (_e, size: { width: number; height: number }) => {
+    if (typeof size?.width === 'number' && typeof size?.height === 'number') {
+      fitWindow(size)
+    }
+  })
+
+  ipcMain.handle('assets:info', () => resolveAssets())
 
   ipcMain.on('renderer:log', (_e, level: LogLevel, message: string) => {
     const safeLevel: LogLevel = level === 'error' || level === 'warn' ? level : 'info'

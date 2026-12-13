@@ -1,9 +1,13 @@
+import type { AssetsInfo } from '../../shared/api'
+import { hitTest as hitModel, isMounted, layout, mountLive2D } from './live2d'
+
 const api = window.amadeus
 
-// 让本文件成为模块：否则顶层变量会挂到全局，`frames` 会撞上 window.frames
-export {}
-
-const character = document.getElementById('character') as HTMLDivElement
+const stage = document.getElementById('stage') as HTMLDivElement
+const canvas = document.getElementById('stage-canvas') as HTMLCanvasElement
+const card = document.getElementById('character') as HTMLDivElement
+const cardName = document.getElementById('card-name') as HTMLDivElement
+const cardSub = document.getElementById('card-sub') as HTMLDivElement
 const hud = document.getElementById('hud') as HTMLDivElement
 const bubble = document.getElementById('bubble') as HTMLDivElement
 
@@ -11,16 +15,22 @@ let ignoring = true
 let dragging = false
 let debug = false
 let bubbleTimer: number | undefined
+let lastX = 0
+let lastY = 0
 
 let frames = 0
 let lastFpsAt = performance.now()
 let fps = 0
 
-// ---------------- 点击穿透命中测试 ----------------
+// ---------------- 命中测试 ----------------
 
-function hitCharacter(x: number, y: number): boolean {
+function domHit(x: number, y: number): boolean {
   const el = document.elementFromPoint(x, y)
   return el !== null && el.closest('#character') !== null
+}
+
+function hitAt(x: number, y: number): boolean {
+  return isMounted() ? hitModel(x, y) : domHit(x, y)
 }
 
 function setIgnore(next: boolean): void {
@@ -31,11 +41,13 @@ function setIgnore(next: boolean): void {
 }
 
 window.addEventListener('mousemove', (e) => {
+  lastX = e.clientX
+  lastY = e.clientY
   if (dragging) return
-  setIgnore(!hitCharacter(e.clientX, e.clientY))
+  setIgnore(!hitAt(e.clientX, e.clientY))
 })
 
-// 鼠标离开窗口：必须恢复穿透，否则整块透明区域会挡住桌面点击
+// 鼠标离开窗口：必须恢复穿透，否则透明区域会挡住桌面
 window.addEventListener('mouseout', (e) => {
   if (dragging) return
   if (e.relatedTarget === null) setIgnore(true)
@@ -43,16 +55,18 @@ window.addEventListener('mouseout', (e) => {
 
 // ---------------- 拖拽 ----------------
 
-character.addEventListener('pointerdown', (e) => {
+stage.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
+  if (!hitAt(e.clientX, e.clientY)) return
+
   dragging = true
-  character.classList.add('dragging')
-  character.setPointerCapture(e.pointerId)
+  card.classList.add('dragging')
+  stage.setPointerCapture(e.pointerId)
   api.dragStart(e.screenX, e.screenY)
   e.preventDefault()
 })
 
-character.addEventListener('pointermove', (e) => {
+stage.addEventListener('pointermove', (e) => {
   if (!dragging) return
   api.dragMove(e.screenX, e.screenY)
 })
@@ -60,19 +74,19 @@ character.addEventListener('pointermove', (e) => {
 function endDrag(e: PointerEvent): void {
   if (!dragging) return
   dragging = false
-  character.classList.remove('dragging')
+  card.classList.remove('dragging')
   try {
-    character.releasePointerCapture(e.pointerId)
+    stage.releasePointerCapture(e.pointerId)
   } catch {
-    // 指针已释放，忽略
+    // 指针已释放
   }
   api.dragEnd()
 }
 
-character.addEventListener('pointerup', endDrag)
-character.addEventListener('pointercancel', endDrag)
+stage.addEventListener('pointerup', endDrag)
+stage.addEventListener('pointercancel', endDrag)
 
-// ---------------- 占位对话 ----------------
+// ---------------- 说话（占位） ----------------
 
 const LINES = [
   '哼，这种事不用你说我也知道。',
@@ -82,7 +96,8 @@ const LINES = [
   '这个世界的分歧率，还不到 1%。'
 ]
 
-character.addEventListener('dblclick', () => {
+stage.addEventListener('dblclick', (e) => {
+  if (!hitAt(e.clientX, e.clientY)) return
   const line = LINES[Math.floor(Math.random() * LINES.length)]
   bubble.textContent = line
   bubble.hidden = false
@@ -93,7 +108,7 @@ character.addEventListener('dblclick', () => {
   }, 4200)
 })
 
-// ---------------- 调试 HUD ----------------
+// ---------------- 调试面板 ----------------
 
 window.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'd') {
@@ -107,23 +122,15 @@ function renderHud(): void {
   if (!debug) return
   hud.textContent = [
     `穿透  : ${ignoring ? 'ON  (鼠标交还给桌面)' : 'OFF (窗口接管事件)'}`,
+    `模型  : ${isMounted() ? '已加载' : '占位卡片'}`,
     `拖拽  : ${dragging ? '进行中' : '—'}`,
     `FPS   : ${fps.toFixed(0)}`,
     `视口  : ${window.innerWidth} × ${window.innerHeight}`,
-    `光标  : ${hitCharacter(lastX, lastY) ? '角色上' : '空白处'}`,
+    `光标  : ${hitAt(lastX, lastY) ? '角色上' : '空白处'}`,
     '',
     'D 关闭面板 · 双击角色说话'
   ].join('\n')
 }
-
-let lastX = 0
-let lastY = 0
-window.addEventListener('mousemove', (e) => {
-  lastX = e.clientX
-  lastY = e.clientY
-})
-
-// ---------------- 主循环 ----------------
 
 function tick(): void {
   frames += 1
@@ -139,11 +146,58 @@ function tick(): void {
 
 // ---------------- 启动 ----------------
 
-api.setIgnoreMouse(true)
-api
-  .getConfig()
-  .then((c) => api.log('info', `配置已加载：置顶=${c.alwaysOnTop} 窗口=${c.window.width}×${c.window.height}`))
-  .catch((e) => api.log('error', `读取配置失败：${String(e)}`))
+function showCard(name: string, sub: string): void {
+  card.hidden = false
+  cardName.textContent = name
+  cardSub.textContent = sub
+  canvas.style.display = 'none'
+}
 
-api.log('info', '渲染进程就绪')
+async function boot(): Promise<void> {
+  api.setIgnoreMouse(true)
+
+  const info: AssetsInfo | null = await api.getAssets().catch((e: unknown) => {
+    showCard('资源检查失败', String(e))
+    api.log('error', `读取资源清单失败：${String(e)}`)
+    return null
+  })
+  if (!info) return
+
+  api.log(
+    'info',
+    `资源：${info.models.length} 个模型，可用 ${info.models.filter((m) => m.available).length} 个，Cubism4=${info.cubism4} Cubism2=${info.cubism2}`
+  )
+
+  const model =
+    info.models.find((m) => m.id === info.defaultId && m.available) ??
+    info.models.find((m) => m.available)
+
+  if (!model) {
+    showCard('未找到可用模型', '请按 assets/README.md 放置模型')
+    api.log('warn', `清单里没有可用模型（资源根：${info.root}）`)
+    return
+  }
+
+  showCard(model.name, '加载中…')
+
+  try {
+    const size = await mountLive2D(canvas, info, model)
+    canvas.style.display = 'block'
+    card.hidden = true
+    api.fitWindow(size)
+    layout()
+    api.log('info', `模型已加载：${model.name} ${size.width}×${size.height}`)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    showCard('模型加载失败', msg)
+    api.log('error', `模型加载失败：${msg}`)
+  }
+}
+
+window.addEventListener('resize', () => {
+  layout()
+  renderHud()
+})
+
 requestAnimationFrame(tick)
+void boot()

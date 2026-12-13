@@ -3,9 +3,13 @@ import { mkdirSync } from 'node:fs'
 import { createMainWindow, setQuitting, showAndFocus, toggleVisible } from './window'
 import { createTray, destroyTray } from './tray'
 import { registerIpc } from './ipc'
+import { handleAssetsProtocol, registerAssetsScheme } from './protocol'
 import { initLogger, log } from './logger'
 
 const SHORTCUT = 'CommandOrControl+Alt+A'
+
+// 自定义协议必须在 app ready 之前注册
+registerAssetsScheme()
 
 // 数据目录：默认跟随系统，但允许用 AMADEUS_DATA_DIR 指定。
 // 桌面版通过启动器把它指到工作区的 .data/，避免往 C 盘写配置与日志。
@@ -41,6 +45,7 @@ if (!app.requestSingleInstanceLock()) {
     })
 
     registerIpc()
+    handleAssetsProtocol()
 
     try {
       await createMainWindow()

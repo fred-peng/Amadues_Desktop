@@ -199,6 +199,26 @@ export function toggleVisible(): void {
   else win.show()
 }
 
+/** 按模型实际尺寸调整窗口，并以「底边中点」为锚点，避免角色跳位 */
+export function fitWindow(size: { width: number; height: number }): void {
+  if (!win) return
+  const w = Math.max(120, Math.round(size.width))
+  const h = Math.max(120, Math.round(size.height))
+  const b = win.getBounds()
+  const area = screen.getDisplayMatching(b).workArea
+  const cx = b.x + b.width / 2
+  const bottom = Math.min(b.y + b.height, area.y + area.height)
+
+  let x = Math.round(cx - w / 2)
+  let y = Math.round(bottom - h)
+  // 至少留 100px 在屏幕内，避免整块跑到屏幕外拿不回来
+  x = Math.min(Math.max(x, area.x - w + 100), area.x + area.width - 100)
+  y = Math.min(Math.max(y, area.y), area.y + area.height - 100)
+
+  win.setBounds({ x, y, width: w, height: h })
+  log('info', '窗口已按模型尺寸调整', { x, y, width: w, height: h })
+}
+
 export function showAndFocus(): void {
   if (!win) return
   win.show()

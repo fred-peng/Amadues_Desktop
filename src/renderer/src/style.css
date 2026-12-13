@@ -26,6 +26,14 @@ body {
   inset: 0;
 }
 
+#stage-canvas {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+
 /* ---------------- 立绘占位 ----------------
    B2 接入 Live2D 之前，这里是一张明确的占位卡片，
    不做拟人剪影，避免看起来像不明生物。 */

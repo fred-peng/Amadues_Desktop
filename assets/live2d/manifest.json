@@ -1,0 +1,12 @@
+{
+  "default": "hiyori",
+  "models": [
+    {
+      "id": "hiyori",
+      "name": "Hiyori（官方示例模型）",
+      "dir": "hiyori",
+      "entry": "Hiyori.model3.json",
+      "scale": 1
+    }
+  ]
+}

@@ -146,7 +146,11 @@ try {
   pause(1)
 }
 
-const childEnv = { ...process.env, AMADEUS_DATA_DIR: dataDir }
+const childEnv = {
+  ...process.env,
+  AMADEUS_DATA_DIR: dataDir,
+  AMADEUS_ASSETS_DIR: join(root, 'assets')
+}
 delete childEnv.ELECTRON_RUN_AS_NODE // 否则 Electron 会退化成纯 Node
 
 let modes = MODES

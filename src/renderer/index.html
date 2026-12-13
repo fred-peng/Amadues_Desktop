@@ -8,6 +8,8 @@
   </head>
   <body>
     <div id="stage">
+      <canvas id="stage-canvas"></canvas>
+
       <div id="hud" class="hud" hidden></div>
       <div id="bubble" class="bubble" hidden></div>
 
@@ -15,14 +17,14 @@
         <div class="card">
           <div class="mark">A</div>
           <div class="meta">
-            <div class="name">Amadeus</div>
-            <div class="sub">立绘占位 · B2 接入 Live2D</div>
+            <div id="card-name" class="name">Amadeus</div>
+            <div id="card-sub" class="sub">正在加载…</div>
           </div>
           <div class="dot"></div>
         </div>
       </div>
 
-      <div class="tag">B1 · 占位（按 D 看调试面板）</div>
+      <div class="tag">B2 · Live2D（按 D 看调试面板）</div>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>
