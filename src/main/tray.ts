@@ -4,7 +4,15 @@ import { log, logPath } from './logger'
 import { loadConfig } from './config'
 import { resolveAssets } from './assets'
 import { selectModel } from './ipc'
-import { resetPosition, setAlwaysOnTop, setQuitting, showAndFocus, toggleVisible } from './window'
+import { playRandomClip } from './speech'
+import {
+  getWin,
+  resetPosition,
+  setAlwaysOnTop,
+  setQuitting,
+  showAndFocus,
+  toggleVisible
+} from './window'
 
 let tray: Tray | null = null
 
@@ -34,6 +42,13 @@ async function buildMenu(): Promise<Menu> {
       label: '角色模型',
       submenu:
         modelItems.length > 0 ? modelItems : [{ label: '（未找到可用模型）', enabled: false }]
+    },
+    {
+      label: '播一句招牌台词',
+      click: () => {
+        const win = getWin()
+        if (win) playRandomClip(win)
+      }
     },
     { type: 'separator' },
     {

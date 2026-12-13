@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron'
 import type { AppConfig } from '../shared/api'
 import { saveConfig } from './config'
 import { cloneSiliconflowVoice, synthesize, ttsSettings } from './tts'
+import { matchClip, randomClip, readClip, type Clip } from './clips'
 import { splitSentences } from './format'
 import { log } from './logger'
 
@@ -62,6 +63,23 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
   for (let i = 0; i < sentences.length; i++) {
     if (mySession !== session) return
     const sentence = sentences[i]
+
+    // 招牌台词优先用原声：克隆音色读固定台词始终差一口气
+    const clip = matchClip(sentence)
+    if (clip) {
+      const buf = readClip(clip)
+      if (buf) {
+        send('speech:audio', {
+          seq: i,
+          total: sentences.length,
+          mime: 'audio/wav',
+          data: buf.toString('base64')
+        })
+        log('info', '使用原声台词', { id: clip.id, text: clip.text })
+        continue
+      }
+    }
+
     try {
       const audio = await synthesize(sentence, settings, voice)
       if (mySession !== session) return
@@ -89,4 +107,30 @@ export async function speak(win: BrowserWindow, text: string, config: AppConfig)
 
 export function isSpeaking(): boolean {
   return running
+}
+
+/** 手动播放一段原声台词（托盘菜单用） */
+export function playClip(win: BrowserWindow, clip: Clip): void {
+  const buf = readClip(clip)
+  if (!buf) return
+  stopSpeaking()
+  running = false
+  if (!win.isDestroyed()) {
+    win.webContents.send('speech:audio', {
+      seq: 0,
+      total: 1,
+      mime: 'audio/wav',
+      data: buf.toString('base64')
+    })
+  }
+  log('info', '手动播放台词', { id: clip.id, text: clip.text })
+}
+
+export function playRandomClip(win: BrowserWindow): void {
+  const clip = randomClip()
+  if (!clip) {
+    log('warn', '台词库为空，无法播放')
+    return
+  }
+  playClip(win, clip)
 }
