@@ -1,6 +1,12 @@
 import { app, globalShortcut, Menu } from 'electron'
-import { mkdirSync } from 'node:fs'
-import { createMainWindow, setQuitting, showAndFocus, toggleVisible } from './window'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  createMainWindow,
+  setCloseToTray,
+  setQuitting,
+  showAndFocus
+} from './window'
 import { createTray, destroyTray } from './tray'
 import { registerIpc } from './ipc'
 import { handleAssetsProtocol, registerAssetsScheme } from './protocol'
@@ -9,8 +15,7 @@ import { loadConfig, llmApiKey } from './config'
 import { loadMemory } from './memory'
 import { ttsSettings } from './tts'
 import { configurePerf } from './perf'
-
-const SHORTCUT = 'CommandOrControl+Alt+A'
+import { applyAutoLaunch, autoLaunchEffective, applyBehaviorFromConfig } from './behavior'
 
 // 自定义协议必须在 app ready 之前注册
 registerAssetsScheme()
@@ -52,6 +57,21 @@ if (!app.requestSingleInstanceLock()) {
     handleAssetsProtocol()
     await loadMemory()
 
+    // 记录 pid：启动器据此判断是否已有实例在跑（避免"新构建不生效"的困惑）
+    try {
+      const pidFile = join(app.getPath('userData'), 'instance.pid')
+      writeFileSync(pidFile, String(process.pid), 'utf8')
+      app.on('will-quit', () => {
+        try {
+          rmSync(pidFile, { force: true })
+        } catch {
+          /* ignore */
+        }
+      })
+    } catch (e) {
+      log('warn', '写入实例 pid 失败', e instanceof Error ? e.message : e)
+    }
+
     try {
       const config = await loadConfig()
       configurePerf(config.debug.perf || process.env['AMADEUS_PERF'] === '1')
@@ -68,6 +88,13 @@ if (!app.requestSingleInstanceLock()) {
             ? ttsSettings(config).sfApiKey.length > 0
             : ttsSettings(config).fishApiKey.length > 0
       })
+
+      // 行为项：关闭窗口的语义 + 开机自启（只在和系统状态不一致时写一次）
+      setCloseToTray(config.behavior.closeToTray)
+      if (config.behavior.autoLaunch !== autoLaunchEffective()) {
+        applyAutoLaunch(config.behavior.autoLaunch)
+      }
+      await applyBehaviorFromConfig()
     } catch (e) {
       log('warn', '读取对话配置失败', e instanceof Error ? e.message : e)
     }
@@ -83,10 +110,6 @@ if (!app.requestSingleInstanceLock()) {
     } catch (e) {
       log('error', '创建托盘失败', e instanceof Error ? e.stack : e)
     }
-
-    const ok = globalShortcut.register(SHORTCUT, () => toggleVisible())
-    if (!ok) log('warn', `全局快捷键注册失败：${SHORTCUT}`)
-    else log('info', `全局快捷键已注册：${SHORTCUT}`)
   }).catch((e) => {
     log('error', '启动过程中未捕获的异常', e instanceof Error ? e.stack : e)
   })

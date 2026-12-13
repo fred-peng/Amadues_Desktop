@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Amadeus 日志</title>
+    <link rel="stylesheet" href="./src/logs.css" />
+  </head>
+  <body>
+    <header>
+      <div class="left">
+        <span class="label">日志文件</span>
+        <code id="file">（读取中…）</code>
+      </div>
+      <div class="actions">
+        <label class="auto"><input type="checkbox" id="auto" checked /> 自动刷新</label>
+        <button id="refresh" type="button">刷新</button>
+        <button id="open" type="button">打开目录</button>
+      </div>
+    </header>
+    <pre id="content"></pre>
+    <script type="module" src="./src/logs.ts"></script>
+  </body>
+</html>

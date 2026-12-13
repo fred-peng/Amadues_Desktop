@@ -1,4 +1,4 @@
-import { BrowserWindow, screen } from 'electron'
+import { app, BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import { loadConfig, saveConfig } from './config'
 import { log } from './logger'
@@ -10,6 +10,13 @@ let drag: { cx: number; cy: number; wx: number; wy: number } | null = null
 /** 聊天面板展开时窗口额外增加的高度 */
 let chatExtra = 0
 const CHAT_PANEL_HEIGHT = 132
+
+/** 关闭窗口时是否收进托盘（跟随配置，需要同步判断所以缓存一份） */
+let closeToTray = true
+
+export function setCloseToTray(value: boolean): void {
+  closeToTray = value
+}
 
 export function getWin(): BrowserWindow | null {
   return win
@@ -100,12 +107,18 @@ export async function createMainWindow(): Promise<BrowserWindow> {
     }
   }, 2500)
 
-  // Alt+F4 / 系统关闭：收进托盘而不是退出
+  // Alt+F4 / 系统关闭：按配置决定收进托盘还是退出
   win.on('close', (e) => {
     if (quitting) return
-    e.preventDefault()
-    win?.hide()
-    log('info', '窗口已收进托盘')
+    if (closeToTray) {
+      e.preventDefault()
+      win?.hide()
+      log('info', '窗口已收进托盘')
+      return
+    }
+    quitting = true
+    log('info', '关闭窗口即退出（closeToTray=false）')
+    app.quit()
   })
 
   win.on('closed', () => {

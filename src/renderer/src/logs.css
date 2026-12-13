@@ -1,0 +1,94 @@
+:root {
+  --accent: #b94b43;
+  --ink: #e8e0d4;
+  --muted: rgba(232, 224, 212, 0.5);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0f0d0c;
+  color: var(--ink);
+  font: 12px/1.5 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(185, 75, 67, 0.3);
+  background: #16120f;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.label {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+#file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.auto {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(185, 75, 67, 0.45);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: rgba(185, 75, 67, 0.8);
+}
+
+#content {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font: 11px/1.6 Consolas, "Cascadia Mono", monospace;
+  color: #cfc7b8;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

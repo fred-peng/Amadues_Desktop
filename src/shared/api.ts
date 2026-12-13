@@ -36,6 +36,15 @@ export interface DebugConfig {
   perf: boolean
 }
 
+export interface BehaviorConfig {
+  /** 开机自启（默认关闭，需要用户显式打开） */
+  autoLaunch: boolean
+  /** 关闭窗口时收进托盘；关掉则关闭即退出 */
+  closeToTray: boolean
+  /** 全局快捷键，空字符串表示不注册 */
+  globalShortcut: string
+}
+
 export interface AppConfig {
   version: number
   window: {
@@ -50,6 +59,7 @@ export interface AppConfig {
   llm: LlmConfig
   tts: TtsConfig
   debug: DebugConfig
+  behavior: BehaviorConfig
 }
 
 export interface SpeechAudioChunk {
@@ -63,6 +73,56 @@ export interface SpeechAudioChunk {
 export interface SpeechStartInfo {
   total: number
   provider: string
+}
+
+/** 设置窗口读到的配置视图（密钥只报是否已配置） */
+export interface SettingsView {
+  llm: { baseUrl: string; model: string; hasKey: boolean; temperature: number }
+  tts: {
+    provider: TtsConfig['provider']
+    model: string
+    hasKey: boolean
+    voiceSet: boolean
+  }
+  debug: { perf: boolean }
+  behavior: BehaviorConfig
+  memory: { facts: string[]; turns: number; summary: string }
+  paths: { data: string; assets: string; logFile: string }
+  /** 开机自启是否真的生效（打包版与开发版行为不同） */
+  autoLaunchEffective: boolean
+}
+
+/** 保存时留空的字段表示"不修改" */
+export interface SettingsPatch {
+  llm?: { baseUrl?: string; model?: string; apiKey?: string; temperature?: number }
+  tts?: {
+    provider?: TtsConfig['provider']
+    model?: string
+    apiKey?: string
+    /** 清掉已克隆的音色，下次朗读重新克隆 */
+    clearVoice?: boolean
+  }
+  debug?: { perf?: boolean }
+  behavior?: Partial<BehaviorConfig>
+}
+
+export interface LogTail {
+  file: string
+  lines: string[]
+}
+
+export interface MemorySnapshot {
+  facts: string[]
+  summary: string
+  turns: number
+}
+
+export interface PreviewResult {
+  ok: boolean
+  message?: string
+  mime?: string
+  /** base64 */
+  data?: string
 }
 
 export type LogLevel = 'info' | 'warn' | 'error'
@@ -134,4 +194,20 @@ export interface AmadeusApi {
   onSpeechAudio: (cb: (chunk: SpeechAudioChunk) => void) => void
   onSpeechEnd: (cb: () => void) => void
   onSpeechError: (cb: (message: string) => void) => void
+
+  // ---- 设置 ----
+  settingsGet: () => Promise<SettingsView>
+  settingsSave: (patch: SettingsPatch) => Promise<SettingsView>
+  /** 用当前配置合成一句试听；音色还没克隆时会先克隆 */
+  settingsPreview: () => Promise<PreviewResult>
+  openDataDir: () => void
+  openLogDir: () => void
+  openLogsWindow: () => void
+
+  // ---- 日志与数据 ----
+  logsTail: (lines: number) => Promise<LogTail>
+  memorySnapshot: () => Promise<MemorySnapshot>
+  memoryClear: () => Promise<boolean>
+  /** 导出对话到用户选择的文件；取消返回 null */
+  exportChat: () => Promise<string | null>
 }

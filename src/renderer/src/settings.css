@@ -1,0 +1,170 @@
+:root {
+  --accent: #b94b43;
+  --ink: #f0e6d8;
+  --muted: rgba(240, 230, 216, 0.5);
+  --panel: #1c1816;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 18px 20px 28px;
+  background: #15110f;
+  color: var(--ink);
+  font: 13px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  user-select: none;
+}
+
+header h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+header .hint {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+section {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid rgba(185, 75, 67, 0.25);
+  border-radius: 10px;
+}
+
+section h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+label > span {
+  flex: 0 0 88px;
+  color: var(--muted);
+}
+
+label.checkbox {
+  gap: 8px;
+}
+
+label.checkbox > span {
+  flex: 1 1 auto;
+  color: var(--ink);
+}
+
+input[type="text"],
+input[type="password"],
+select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(185, 75, 67, 0.3);
+  background: #100d0c;
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus,
+select:focus {
+  border-color: rgba(185, 75, 67, 0.75);
+}
+
+input[type="range"] {
+  flex: 1 1 auto;
+  accent-color: var(--accent);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.path-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.path-row code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+button {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  border: 1px solid rgba(185, 75, 67, 0.45);
+  background: transparent;
+  color: var(--ink);
+}
+
+button.primary {
+  background: linear-gradient(160deg, #a8413a, #7a2f29);
+  border-color: transparent;
+  color: #fff4ec;
+}
+
+button:hover {
+  border-color: rgba(185, 75, 67, 0.8);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.status {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status.error {
+  color: #ff8f7f;
+}
+
+.status.ok {
+  color: #7fbf8a;
+}
+
+.state {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}

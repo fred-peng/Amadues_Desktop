@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Amadeus 设置</title>
+    <link rel="stylesheet" href="./src/settings.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Amadeus 设置</h1>
+      <p class="hint">留空的密钥字段表示「不修改」。</p>
+    </header>
+
+    <form id="form">
+      <section>
+        <h2>对话模型</h2>
+        <label>
+          <span>接口地址</span>
+          <input id="llm-base" type="text" placeholder="https://api.deepseek.com/v1" />
+        </label>
+        <label>
+          <span>模型名</span>
+          <input id="llm-model" type="text" placeholder="deepseek-chat" />
+        </label>
+        <label>
+          <span>API Key</span>
+          <input id="llm-key" type="password" autocomplete="off" />
+        </label>
+        <label>
+          <span>温度 <em id="temp-value">0.8</em></span>
+          <input id="llm-temp" type="range" min="0" max="1.5" step="0.1" />
+        </label>
+      </section>
+
+      <section>
+        <h2>语音</h2>
+        <label>
+          <span>提供方</span>
+          <select id="tts-provider">
+            <option value="siliconflow">硅基流动（克隆音色）</option>
+            <option value="fish">Fish Audio</option>
+            <option value="mock">mock（哔哔声，验证用）</option>
+            <option value="none">关闭语音</option>
+          </select>
+        </label>
+        <label>
+          <span>模型</span>
+          <input id="tts-model" type="text" placeholder="FunAudioLLM/CosyVoice2-0.5B" />
+        </label>
+        <label>
+          <span>API Key</span>
+          <input id="tts-key" type="password" autocomplete="off" />
+        </label>
+
+        <div class="row">
+          <button id="btn-preview" type="button" class="secondary">试听</button>
+          <button id="btn-clear-voice" type="button" class="secondary">重设音色</button>
+          <span id="voice-state" class="state"></span>
+        </div>
+      </section>
+
+      <section>
+        <h2>行为</h2>
+        <label class="checkbox">
+          <input id="auto-launch" type="checkbox" />
+          <span>开机自启（默认关闭，需要你自己打开）</span>
+        </label>
+        <label class="checkbox">
+          <input id="close-to-tray" type="checkbox" />
+          <span>关闭窗口时收进托盘（关掉则关闭即退出）</span>
+        </label>
+        <label>
+          <span>全局快捷键</span>
+          <input id="shortcut" type="text" placeholder="CommandOrControl+Alt+A，留空表示不注册" />
+        </label>
+      </section>
+
+      <section>
+        <h2>数据</h2>
+        <div class="path-row">
+          <code id="memory-info">（读取中…）</code>
+        </div>
+        <div class="row">
+          <button id="btn-export" type="button" class="secondary">导出对话</button>
+          <button id="btn-clear-memory" type="button" class="secondary">清空记忆</button>
+          <button id="btn-logs" type="button" class="secondary">查看日志</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>调试</h2>
+        <label class="checkbox">
+          <input id="perf" type="checkbox" />
+          <span>性能计时（把首字/首段音频/打断耗时写进日志）</span>
+        </label>
+      </section>
+
+      <section>
+        <h2>数据位置</h2>
+        <div class="path-row">
+          <code id="path-data"></code>
+          <button type="button" id="btn-open-data" class="secondary">打开</button>
+        </div>
+        <div class="path-row">
+          <code id="path-assets"></code>
+          <button type="button" id="btn-open-logs" class="secondary">日志</button>
+        </div>
+      </section>
+
+      <footer>
+        <button id="btn-save" type="submit" class="primary">保存</button>
+        <span id="status" class="status"></span>
+      </footer>
+    </form>
+
+    <script type="module" src="./src/settings.ts"></script>
+  </body>
+</html>

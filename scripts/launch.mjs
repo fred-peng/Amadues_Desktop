@@ -73,6 +73,20 @@ function robocopy(src, dst) {
   return r.status === null ? 16 : r.status
 }
 
+/** 判断是否已有实例在运行（app 启动时会写 instance.pid） */
+function runningInstancePid() {
+  const pidFile = join(dataDir, 'instance.pid')
+  if (!existsSync(pidFile)) return null
+  const pid = Number(readFileSync(pidFile, 'utf8').trim())
+  if (!Number.isFinite(pid) || pid <= 0) return null
+  try {
+    process.kill(pid, 0)
+    return pid
+  } catch {
+    return null
+  }
+}
+
 /** Read repo-root .env (KEY=VALUE); real environment variables win. */
 function loadDotEnv() {
   const p = join(root, '.env')
@@ -161,6 +175,12 @@ const childEnv = {
   AMADEUS_ASSETS_DIR: join(root, 'assets')
 }
 delete childEnv.ELECTRON_RUN_AS_NODE // otherwise Electron degrades into plain Node
+
+const existing = runningInstancePid()
+if (existing !== null) {
+  log(`Another instance is already running (pid ${existing}).`)
+  log('Newly built code will NOT take effect until you quit it from the tray menu.')
+}
 
 let modes = MODES
 if (existsSync(modePath)) {

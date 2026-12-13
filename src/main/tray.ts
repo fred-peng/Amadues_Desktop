@@ -6,6 +6,7 @@ import { resolveAssets } from './assets'
 import { selectModel } from './ipc'
 import { playRandomClip } from './speech'
 import { configurePerf } from './perf'
+import { openLogsWindow, openSettingsWindow } from './settings-window'
 import {
   getWin,
   resetPosition,
@@ -70,6 +71,14 @@ async function buildMenu(): Promise<Menu> {
         await setAlwaysOnTop(item.checked)
         await rebuildMenu()
       }
+    },
+    {
+      label: '设置…',
+      click: () => openSettingsWindow()
+    },
+    {
+      label: '日志…',
+      click: () => openLogsWindow()
     },
     { label: '重置位置', click: () => void resetPosition() },
     { type: 'separator' },
