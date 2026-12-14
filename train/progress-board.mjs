@@ -1,0 +1,143 @@
+// 训练进度看板：读取训练日志，在 http://127.0.0.1:<BOARD_PORT> 实时显示
+//
+// 环境变量：
+//   AMADEUS_TTS_ROOT   训练目录，默认 E:/deepseek/AmadeusTTS
+//   BOARD_PORT         监听端口，默认 9880
+//   BOARD_TOTAL_EPOCHS 总轮数，默认 8
+//   BOARD_LOG          日志文件，默认 <ROOT>/logs/train-s2.log
+//
+// 设计要点：
+//   1. 日志由 tools/run-train.mjs 每块追加写入（不长期持锁），否则 Windows 下
+//      读文件会 EPERM/EACCES，看板拿不到进度。
+//   2. 只读 tail（最后 40000 字符），日志再大也不卡。
+//   3. 崩溃检测：日志尾部出现 Traceback / OOM / FileNotFoundError 就标红。
+import { createServer } from 'node:http'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+const ROOT = process.env.AMADEUS_TTS_ROOT ?? 'E:/deepseek/AmadeusTTS'
+const LOG = process.env.BOARD_LOG ?? join(ROOT, 'logs', 'train-s2.log')
+const TOTAL_EPOCHS = Number(process.env.BOARD_TOTAL_EPOCHS ?? 8)
+const PORT = Number(process.env.BOARD_PORT ?? 9880)
+const WEIGHT_DIRS = (process.env.BOARD_WEIGHT_DIRS ?? 'SoVITS_weights_v2,GPT_weights_v2').split(',')
+
+function status() {
+  if (!existsSync(LOG)) return { ok: false, message: '还没开始训练' }
+  const raw = readFileSync(LOG, 'utf8')
+  const tail = raw.slice(-40000)
+
+  // 进度条：  7%|▋ | 18/257 [00:11<02:35, 1.53it/s]
+  const bars = [...tail.matchAll(/(\d+)%[^\n\r]*?\|\s*(\d+)\/(\d+)\s*\[([\d:]+)<([\d:?]+)/g)]
+  const last = bars.length > 0 ? bars[bars.length - 1] : null
+
+  // 轮次：Train Epoch 每 100 步才打一行，不能当依据。
+  // 改成数"进度条回退"次数（每轮结束步数会回到 0）。
+  let resets = 0
+  let prevStep = -1
+  for (const b of bars) {
+    const step = Number(b[2])
+    if (prevStep >= 0 && step < prevStep) resets++
+    prevStep = step
+  }
+  const epochFromBars = resets + 1
+  const epochs = [...tail.matchAll(/Train Epoch: (\d+)/g)]
+  const epochFromLog = epochs.length > 0 ? Number(epochs[epochs.length - 1][1]) : 1
+  const epoch = Math.max(epochFromBars, epochFromLog)
+
+  const exited = tail.match(/\[wrapper\] process exited with code (-?\d+)/)
+  const exitCode = exited ? Number(exited[1]) : null
+  const crashed =
+    /Traceback|CUDA out of memory|FileNotFoundError/.test(tail.slice(-4000)) ||
+    (exitCode !== null && exitCode !== 0)
+  const finished = exitCode === 0 && resets + 1 >= TOTAL_EPOCHS
+  const logMtime = statSync(LOG).mtimeMs
+
+  const weights = []
+  for (const dir of WEIGHT_DIRS) {
+    const p = join(ROOT, 'GPT-SoVITS', dir)
+    if (!existsSync(p)) continue
+    for (const f of readdirSync(p)) {
+      const st = statSync(join(p, f))
+      if (st.isFile() && /\.(pth|ckpt)$/i.test(f)) {
+        weights.push({ name: f, mb: (st.size / 1048576).toFixed(1), mtime: st.mtimeMs })
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    epoch,
+    totalEpochs: TOTAL_EPOCHS,
+    step: last ? Number(last[2]) : 0,
+    totalSteps: last ? Number(last[3]) : 0,
+    pct: last ? Number(last[1]) : 0,
+    elapsed: last ? last[4] : '-',
+    eta: last ? last[5] : '-',
+    crashed,
+    finished,
+    logAgeSec: Math.round((Date.now() - logMtime) / 1000),
+    weights: weights.sort((a, b) => b.mtime - a.mtime)
+  }
+}
+
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>Amadeus 训练进度</title>
+<style>
+  body{background:#0f0d0c;color:#e8ddd0;font:13px/1.6 "Microsoft YaHei",sans-serif;margin:0;padding:28px}
+  .box{max-width:720px;margin:0 auto}
+  h1{font-size:16px;color:#ff9d8a;margin:0 0 16px;letter-spacing:2px}
+  .bar{height:22px;background:#1b1412;border-radius:6px;overflow:hidden;border:1px solid #3a2521;margin:10px 0}
+  .fill{height:100%;background:linear-gradient(90deg,#8f2f28,#ff6a55);transition:width .8s}
+  .row{display:flex;justify-content:space-between;font-size:12px;color:#b8a89d}
+  .big{font-size:34px;font-weight:700;color:#ffd7c9}
+  .muted{color:#8a7a70;font-size:11px;letter-spacing:1px}
+  .warn{color:#ff6a55}
+  .ok{color:#7fbf8a}
+  code{background:#161110;padding:2px 6px;border-radius:4px}
+</style></head><body><div class="box">
+  <h1>AMADEUS · 训练进度</h1>
+  <div id="msg" class="muted">加载中…</div>
+  <div class="big" id="pct">--%</div>
+  <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
+  <div class="row"><span id="epoch">epoch -</span><span id="step">-</span></div>
+  <div class="row" style="margin-top:6px"><span id="elapsed"></span><span id="eta"></span></div>
+  <div style="margin-top:22px" class="muted">产出权重</div>
+  <div id="weights" style="margin-top:6px"></div>
+  <div style="margin-top:22px" class="muted">日志 <code id="logpath"></code></div>
+</div>
+<script>
+const LOG_PATH = ${JSON.stringify(LOG)}
+document.getElementById('logpath').textContent = LOG_PATH
+async function tick(){
+  try{
+    const s = await (await fetch('/status')).json()
+    if(!s.ok){ document.getElementById('msg').textContent = s.message; return }
+    document.getElementById('pct').textContent = s.pct + '%'
+    document.getElementById('fill').style.width = s.pct + '%'
+    document.getElementById('epoch').textContent = 'epoch ' + s.epoch + ' / ' + s.totalEpochs
+    document.getElementById('step').textContent = s.step + ' / ' + s.totalSteps + ' 步'
+    document.getElementById('elapsed').textContent = '本轮已用 ' + s.elapsed
+    document.getElementById('eta').textContent = '剩余 ' + s.eta
+    const m = document.getElementById('msg')
+    m.className = s.crashed ? 'warn' : s.finished ? 'ok' : 'muted'
+    m.textContent = s.crashed ? '检测到错误！看日志尾部' : s.finished ? '训练完成' : (s.logAgeSec > 60 ? '日志 ' + s.logAgeSec + ' 秒没更新' : '运行中')
+    document.getElementById('weights').innerHTML = s.weights.length
+      ? s.weights.map(w => '<div>' + w.name + '  ' + w.mb + ' MB</div>').join('')
+      : '<span class="muted">（还没有）</span>'
+  }catch(e){ document.getElementById('msg').textContent = '看板读不到状态：' + e.message }
+}
+tick(); setInterval(tick, 1000)
+</script></body></html>`
+
+const server = createServer((req, res) => {
+  if (req.url === '/status') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(JSON.stringify(status()))
+    return
+  }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+  res.end(html)
+})
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`看板: http://127.0.0.1:${PORT}  日志: ${LOG}`)
+})

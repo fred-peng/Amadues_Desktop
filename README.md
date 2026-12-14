@@ -155,6 +155,11 @@ AMADEUS_SILICONFLOW_API_KEY=sk-...
 - DSH 会给子进程注入 `ELECTRON_RUN_AS_NODE=1`，这会让 Electron 退化成纯 Node 运行（`electron.app` 为 undefined）。若在 DSH 终端里调试，先 `Remove-Item Env:ELECTRON_RUN_AS_NODE`。
 - 在受限环境里可用 `--no-sandbox` 让 Chromium 起来，但正常桌面环境**不要**加这个参数。
 
+## 训练工具
+
+本地 GPT-SoVITS 微调用的进度看板与启动包装器在 [`train/`](train/README.md)，
+含截图、参数说明和踩坑记录（日志被进程独占锁住的问题）。
+
 ## 打包（B6）
 
 ```bash
