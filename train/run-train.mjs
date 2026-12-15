@@ -28,10 +28,15 @@ const env = {
   PYTHONIOENCODING: 'utf-8',
   PYTHONNOUSERSITE: '1',
   PYTHONUNBUFFERED: '1',
-  _CUDA_VISIBLE_DEVICES: process.env.AMADEUS_CUDA_DEV ?? '0'
+  _CUDA_VISIBLE_DEVICES: process.env.AMADEUS_CUDA_DEV ?? '0',
+  // s1 的数据集读这个环境变量（默认 25hz，显式写上更稳）
+  hz: '25hz'
 }
 
-const child = spawn(PY, ['-u', '-s', script, '--config', config], {
+// s2 用 --config，s1 用 --config_file，按脚本名区分（不要写死）
+const configFlag = /s1_train/.test(script) ? '--config_file' : '--config'
+
+const child = spawn(PY, ['-u', '-s', script, configFlag, config], {
   cwd: `${ROOT}/GPT-SoVITS`,
   env,
   stdio: ['ignore', 'pipe', 'pipe']

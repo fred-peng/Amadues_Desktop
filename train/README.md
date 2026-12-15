@@ -30,6 +30,31 @@ http://127.0.0.1:9880
 
 换任务（s1、别的模型）只要改 `BOARD_LOG` / `BOARD_TOTAL_EPOCHS` / `BOARD_WEIGHT_DIRS`。
 
+### 两个训练脚本的参数不一样
+
+- `s2_train.py` 用 `--config`
+- `s1_train.py` 用 `--config_file`（`-c`）
+
+`run-train.mjs` 会按脚本名自动选，另外它会给子进程设 `hz=25hz`
+（s1 的数据集读这个环境变量，不设也能跑，但显式写更稳）。
+
+### 跑 GPT（s1）训练时
+
+```bash
+# 看板换成监听 s1 的日志 / 15 轮 / GPT 权重目录
+BOARD_LOG=E:/deepseek/AmadeusTTS/logs/train-s1.log \
+BOARD_TOTAL_EPOCHS=15 \
+BOARD_WEIGHT_DIRS=GPT_weights_v2 \
+node train/progress-board.mjs
+
+node train/run-train.mjs GPT_SoVITS/s1_train.py \
+  E:/deepseek/AmadeusTTS/configs/s1-v2-amadeus.yaml \
+  E:/deepseek/AmadeusTTS/logs/train-s1.log
+```
+
+s1 的进度条是 Lightning 的格式（`Epoch 0:  42%|██▎| 108/258 [00:24<00:33]`），
+已经用样本验证过看板的正则能匹配；轮次靠"进度条回退"识别，不依赖 Lightning 的 epoch 行。
+
 ## 看板读什么
 
 - **进度**：正则匹配 tqdm 的进度条 `7%|▋| 18/257 [00:11<02:35, 1.53it/s]`，取最后一条
