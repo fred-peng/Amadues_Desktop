@@ -30,17 +30,23 @@ function status() {
   const bars = [...tail.matchAll(/(\d+)%[^\n\r]*?\|\s*(\d+)\/(\d+)\s*\[([\d:]+)<([\d:?]+)/g)]
   const last = bars.length > 0 ? bars[bars.length - 1] : null
 
-  // 轮次：Train Epoch 每 100 步才打一行，不能当依据。
-  // 改成数"进度条回退"次数（每轮结束步数会回到 0）。
+  // 轮次：Train Epoch 每 100 步才打一行，不能单独当依据。
+  // 用"进度条回退"次数算，但：
+  //   - 要看整份日志（只看尾部会少算）
+  //   - 只统计与最后一条同总步数的进度条（启动时的数据集加载条会被误算成回退）
+  const refTotal = last ? last[3] : null
   let resets = 0
   let prevStep = -1
-  for (const b of bars) {
-    const step = Number(b[2])
-    if (prevStep >= 0 && step < prevStep) resets++
-    prevStep = step
+  if (refTotal !== null) {
+    for (const b of raw.matchAll(/(\d+)%[^\n\r]*?\|\s*(\d+)\/(\d+)\s*\[([\d:]+)<([\d:?]+)/g)) {
+      if (b[3] !== refTotal) continue
+      const step = Number(b[2])
+      if (prevStep >= 0 && step < prevStep) resets++
+      prevStep = step
+    }
   }
   const epochFromBars = resets + 1
-  const epochs = [...tail.matchAll(/Train Epoch: (\d+)/g)]
+  const epochs = [...raw.matchAll(/Train Epoch: (\d+)/g)]
   const epochFromLog = epochs.length > 0 ? Number(epochs[epochs.length - 1][1]) : 1
   const epoch = Math.max(epochFromBars, epochFromLog)
 
