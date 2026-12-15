@@ -46,11 +46,26 @@ function status() {
 
   const exited = tail.match(/\[wrapper\] process exited with code (-?\d+)/)
   const exitCode = exited ? Number(exited[1]) : null
+  // 数据初始化阶段会有 6 条 "Failed to convert phonemes" 的 KeyError（样本被跳过），
+  // 那不是崩溃。真正的崩溃看：退出码非 0，或最近的 Traceback 不是那种警告。
+  const recentTraceback = /Traceback/.test(tail.slice(-1500))
+  const phonemeWarn = /Failed to convert phonemes/.test(tail.slice(-3000))
+  const realTraceback = recentTraceback && !phonemeWarn
   const crashed =
-    /Traceback|CUDA out of memory|FileNotFoundError/.test(tail.slice(-4000)) ||
-    (exitCode !== null && exitCode !== 0)
-  const finished = exitCode === 0 && resets + 1 >= TOTAL_EPOCHS
+    /CUDA out of memory|FileNotFoundError/.test(tail.slice(-4000)) ||
+    (exitCode !== null ? exitCode !== 0 : realTraceback)
+  // 正常退出（退出码 0）就是跑完了。s1 是 Lightning 训练，进度条可能根本不写进日志，
+  // 不能只靠"数进度条回退"来判断是否结束。
+  const finished = exitCode === 0
   const logMtime = statSync(LOG).mtimeMs
+
+  // s1 没有进度条时：结束后直接显示 100% / 最后一轮，避免一直停在 0%
+  let shownPct = last ? Number(last[1]) : 0
+  let shownEpoch = epoch
+  if (finished && bars.length === 0) {
+    shownPct = 100
+    shownEpoch = TOTAL_EPOCHS
+  }
 
   const weights = []
   for (const dir of WEIGHT_DIRS) {
@@ -66,11 +81,11 @@ function status() {
 
   return {
     ok: true,
-    epoch,
+    epoch: shownEpoch,
     totalEpochs: TOTAL_EPOCHS,
     step: last ? Number(last[2]) : 0,
     totalSteps: last ? Number(last[3]) : 0,
-    pct: last ? Number(last[1]) : 0,
+    pct: shownPct,
     elapsed: last ? last[4] : '-',
     eta: last ? last[5] : '-',
     crashed,
