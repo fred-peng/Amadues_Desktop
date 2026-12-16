@@ -11,6 +11,10 @@ import time
 
 events_dir = sys.argv[1]
 out_path = sys.argv[2]
+# 可选：进度日志（给 tail 用）与总步数
+progress_log = sys.argv[3] if len(sys.argv) > 3 else None
+total_steps = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+total_epochs = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 
 os.makedirs(os.path.dirname(out_path), exist_ok=True)
 
@@ -18,6 +22,7 @@ ea = None
 current_file = None
 last_epoch = None
 last_step = None
+last_logged_step = -1
 
 while True:
     try:
@@ -48,6 +53,18 @@ while True:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(payload, f)
         os.replace(tmp, out_path)
+
+        # 供 tail 看的逐行进度（step 变化超过 100 或每 30 秒写一行）
+        if progress_log and last_step is not None and last_step != last_logged_step:
+            pct = (last_step / total_steps * 100) if total_steps else 0
+            ep = int(last_epoch) + 1 if last_epoch is not None else 1
+            line = (
+                f"[{time.strftime('%H:%M:%S')}] epoch {ep}/{total_epochs or '?'}"
+                f"  step {last_step}/{total_steps or '?'}  {pct:.1f}%\n"
+            )
+            with open(progress_log, "a", encoding="utf-8") as f:
+                f.write(line)
+            last_logged_step = last_step
     except Exception as e:
         try:
             with open(out_path + ".err", "a", encoding="utf-8") as f:
