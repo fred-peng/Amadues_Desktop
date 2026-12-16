@@ -22,6 +22,18 @@ const TOTAL_EPOCHS = Number(process.env.BOARD_TOTAL_EPOCHS ?? 8)
 const PORT = Number(process.env.BOARD_PORT ?? 9880)
 const WEIGHT_DIRS = (process.env.BOARD_WEIGHT_DIRS ?? 'SoVITS_weights_v2,GPT_weights_v2').split(',')
 
+// 秒 → m:ss / h:mm:ss，用于"本轮已用 / 剩余"
+const fmtTime = (sec) => {
+  if (!Number.isFinite(sec) || sec < 0) return '-'
+  const total = Math.round(sec)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  const mm = String(m).padStart(2, '0')
+  const ss = String(s).padStart(2, '0')
+  return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`
+}
+
 // ---------------- 显存监测 ----------------
 // nvidia-smi 几百毫秒一次太贵，缓存 30 秒；页面上会显示这个数据的"年龄"。
 const GPU_CACHE_MS = 30_000
@@ -91,6 +103,8 @@ function status() {
   let s1Pct = null
   let s1Step = null
   let s1Total = null
+  let s1Elapsed = null
+  let s1Eta = null
   let s1Fresh = false
   let s1UpdatedAt = null
   if (process.env.BOARD_S1_JSON && existsSync(process.env.BOARD_S1_JSON)) {
@@ -100,10 +114,21 @@ function status() {
       if (s1.updatedAt && Date.now() / 1000 - s1.updatedAt < 120) { s1Fresh = true; s1UpdatedAt = s1.updatedAt }
       if (totalSteps > 0 && typeof s1.step === 'number') {
         const perEpoch = totalSteps / TOTAL_EPOCHS
-        epoch = Math.min(TOTAL_EPOCHS, Math.floor(s1.step / perEpoch) + 1)
-        s1Pct = Math.min(100, Math.round((s1.step / totalSteps) * 100))
-        s1Step = s1.step
+        // TensorBoard 每 50 步才写一次标量，靠实测步速外推，进度条才不会十几秒才跳一下
+        let est = s1.step
+        const rate = Number(s1.rate ?? 0)
+        if (rate > 0 && typeof s1.scalarWallTime === 'number') {
+          est = Math.min(totalSteps, s1.step + rate * Math.max(0, Date.now() / 1000 - s1.scalarWallTime))
+        }
+        epoch = Math.min(TOTAL_EPOCHS, Math.floor(est / perEpoch) + 1)
+        s1Pct = Math.min(100, Math.round((est / totalSteps) * 100))
+        s1Step = Math.round(est)
         s1Total = totalSteps
+        if (rate > 0) {
+          const inEpoch = est - (epoch - 1) * perEpoch
+          s1Elapsed = fmtTime(inEpoch / rate)
+          s1Eta = fmtTime((totalSteps - est) / rate)
+        }
       } else if (typeof s1.epoch === 'number') {
         epoch = Math.floor(s1.epoch) + 1
         s1Pct = Math.min(100, Math.round((epoch / TOTAL_EPOCHS) * 100))
@@ -167,8 +192,8 @@ function status() {
     step: s1Step !== null ? s1Step : last ? Number(last[2]) : 0,
     totalSteps: s1Total !== null ? s1Total : last ? Number(last[3]) : 0,
     pct: shownPct,
-    elapsed: last ? last[4] : '-',
-    eta: last ? last[5] : '-',
+    elapsed: s1Elapsed ?? (last ? last[4] : '-'),
+    eta: s1Eta ?? (last ? last[5] : '-'),
     crashed: s1Fresh ? false : crashed,
     finished,
     logAgeSec: s1UpdatedAt !== null ? Math.round(Date.now() / 1000 - s1UpdatedAt) : Math.round((Date.now() - logMtime) / 1000),
