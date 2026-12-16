@@ -81,3 +81,52 @@ s1 的进度条是 Lightning 的格式（`Epoch 0:  42%|██▎| 108/258 [00:2
 如果任务输出不是 tqdm，改一下 `status()` 里的正则即可。
 
 截图是看板本身的实拍（Electron 离屏渲染，900x720 @1.25x）。
+
+---
+
+# 本地 TTS 侧车（应用内使用）
+
+第二轮微调（2295 条 / 姓名假名化）的效果已确认可用，应用默认改用**本地 GPT-SoVITS**。
+
+## 组成
+
+| 文件 | 位置 | 说明 |
+|---|---|---|
+| 侧车服务 | `E:\deepseek\AmadeusTTS\tools\tts-server.py`（源码 `train/tts-server.py`） | 常驻进程，加载模型后提供 HTTP 接口 |
+| 应用侧 | `src/main/local-tts.ts` | 探测/拉起侧车、`POST /tts` 合成 |
+| TTS 抽象 | `src/main/tts.ts` | `provider: 'local'`，与云端 `siliconflow`/`fish` 并列 |
+| 设置 | `src/renderer/settings.html` | 提供方下拉增加「本地 GPT-SoVITS」 |
+
+## 接口
+
+```
+GET  /health                    → {"ok":true,"gpt":"amadeus2-e12.ckpt","vits":"amadeus2_e8_s4472.pth","sr":32000}
+POST /tts  {"text":"..."}        → audio/wav（32kHz / 16bit / 单声道）
+```
+
+模型加载约 4~5 秒；推理串行加锁。重量：
+
+- GPT：`GPT_weights_v2/amadeus2-e12.ckpt`
+- SoVITS：`SoVITS_weights_v2/amadeus2_e8_s4472.pth`
+- 参考音频：`data/raw/001__game_ja_SGRE_kurisu_00604.wav`（4 秒，转写见脚本）
+- 推理参数与 A/B 一致（`top_k=15`、`temperature=1`、`repetition_penalty=1.35`、固定 `seed=1234`）
+
+## 应用怎么用
+
+`provider: 'local'` 时：
+
+1. 启动时探测 `http://127.0.0.1:9889/health`，不在就自动拉起侧车（`AMADEUS_TTS_HOME` 下的 Python 环境）
+2. 所有句子仍先过 `normalizeSpeech`（`牧瀬紅莉栖 → まきせクリス` 等），再交给 TTS——**text 是假名化后的**
+3. 侧车日志写到 `.data/logs/local-tts.log`；启动失败会报错并发 `speech:error`，**不静默降级到云端**
+4. 应用退出时停掉自己拉起的侧车
+
+**默认本地、云端可选**：设置里可随时切回「硅基流动（克隆音色）」。配置迁移 v3 会把旧配置的 `siliconflow` 自动切到 `local`。
+环境变量：`AMADEUS_LOCAL_TTS_URL`、`AMADEUS_TTS_HOME`、`AMADEUS_TTS_PYTHON`、
+`AMADEUS_GPT_WEIGHTS`、`AMADEUS_VITS_WEIGHTS`、`AMADEUS_TTS_REF_AUDIO`、`AMADEUS_TTS_REF_TEXT`。
+
+## 已知代价
+
+- **首句延迟 4~7 秒**（CPU 侧文本前端 + GPU 推理，不是流式），比云端慢
+- 需要显卡：应用 + 侧车合计约 1.8 GB 显存，训练时 5.9 GB 的占用另算
+- 模型不随应用打包，依赖 `E:\deepseek\AmadeusTTS` 目录
+

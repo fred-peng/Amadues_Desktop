@@ -3,13 +3,14 @@ import { basename, join } from 'node:path'
 import type { AppConfig } from '../shared/api'
 import { assetsRoot } from './protocol'
 import { log } from './logger'
+import { localTts } from './local-tts'
 
 export interface TtsAudio {
   data: Buffer
   mime: string
 }
 
-export type TtsProviderId = 'siliconflow' | 'fish' | 'mock' | 'none'
+export type TtsProviderId = 'local' | 'siliconflow' | 'fish' | 'mock' | 'none'
 
 export interface TtsSettings {
   provider: TtsProviderId
@@ -22,6 +23,8 @@ export interface TtsSettings {
   sfVoice: string
   refAudioPath: string
   refText: string
+  localUrl: string
+  localHome: string
 }
 
 function env(key: string): string {
@@ -35,7 +38,7 @@ function defaultVoiceDir(): string {
 
 export function ttsSettings(config: AppConfig): TtsSettings {
   const provider = (env('AMADEUS_TTS_PROVIDER') || config.tts.provider) as TtsProviderId
-  const valid: TtsProviderId[] = ['siliconflow', 'fish', 'mock', 'none']
+  const valid: TtsProviderId[] = ['local', 'siliconflow', 'fish', 'mock', 'none']
 
   const refAudioPath = config.tts.refAudioPath || join(defaultVoiceDir(), 'kurisu-ja.wav')
   const refTextPath = config.tts.refTextPath || join(defaultVoiceDir(), 'kurisu-ja.txt')
@@ -57,7 +60,9 @@ export function ttsSettings(config: AppConfig): TtsSettings {
     sfBase: env('AMADEUS_SILICONFLOW_BASE') || 'https://api.siliconflow.cn/v1',
     sfVoice: config.tts.siliconflowVoice,
     refAudioPath,
-    refText
+    refText,
+    localUrl: env('AMADEUS_LOCAL_TTS_URL') || config.tts.localServerUrl || 'http://127.0.0.1:9889',
+    localHome: env('AMADEUS_TTS_HOME') || config.tts.localHome || 'E:/deepseek/AmadeusTTS'
   }
 }
 
@@ -210,6 +215,9 @@ export async function synthesize(
 
   if (s.provider === 'none') return null
   if (s.provider === 'mock') return mockTts(trimmed)
+  if (s.provider === 'local') {
+    return localTts(trimmed, { localHome: s.localHome, localUrl: s.localUrl })
+  }
   if (s.provider === 'siliconflow') return siliconflowTts(trimmed, s, voice)
 
   try {

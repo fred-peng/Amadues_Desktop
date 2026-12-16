@@ -16,6 +16,7 @@ import { initLogger, log } from './logger'
 import { loadConfig, llmApiKey } from './config'
 import { loadMemory } from './memory'
 import { ttsSettings } from './tts'
+import { ensureLocalTts, stopLocalTts } from './local-tts'
 import { configurePerf } from './perf'
 import { applyAutoLaunch, autoLaunchEffective, applyBehaviorFromConfig } from './behavior'
 
@@ -86,10 +87,20 @@ if (!app.requestSingleInstanceLock()) {
         provider: config.tts.provider,
         model: config.tts.model,
         hasKey:
-          config.tts.provider === 'siliconflow'
-            ? ttsSettings(config).sfApiKey.length > 0
-            : ttsSettings(config).fishApiKey.length > 0
+          config.tts.provider === 'local'
+            ? true
+            : config.tts.provider === 'siliconflow'
+              ? ttsSettings(config).sfApiKey.length > 0
+              : ttsSettings(config).fishApiKey.length > 0
       })
+
+      // 本地优先：启动时就把侧车拉起来预热（模型加载要十几秒），不阻塞窗口
+      if (config.tts.provider === 'local') {
+        const local = ttsSettings(config)
+        void ensureLocalTts({ localHome: local.localHome, localUrl: local.localUrl }).catch((e) => {
+          log('warn', '本地 TTS 侧车预热失败，首次朗读时会重试', e instanceof Error ? e.message : e)
+        })
+      }
 
       // 行为项：关闭窗口的语义 + 开机自启（只在和系统状态不一致时写一次）
       setCloseToTray(config.behavior.closeToTray)
@@ -126,6 +137,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', () => {
     globalShortcut.unregisterAll()
     destroyTray()
+    stopLocalTts()
     setQuitting(true)
     log('info', 'Amadeus 退出')
   })

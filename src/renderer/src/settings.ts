@@ -47,9 +47,12 @@ function applyView(v: SettingsView): void {
   ttsKey.placeholder = v.tts.hasKey ? '已配置（留空不修改）' : '未配置'
 
   perf.checked = v.debug.perf
-  voiceState.textContent = v.tts.voiceSet
-    ? '音色：已克隆'
-    : '音色：未克隆（首次朗读会自动上传参考音频）'
+  voiceState.textContent =
+    v.tts.provider === 'local'
+      ? '本地模型：amadeus2-e12 + amadeus2_e8（自动启动侧车，首次加载约十几秒）'
+      : v.tts.voiceSet
+        ? '音色：已克隆'
+        : '音色：未克隆（首次朗读会自动上传参考音频）'
 
   // 主进程可能是旧版本（没重启），这里给默认值，避免整页报错
   const behavior = v.behavior ?? {

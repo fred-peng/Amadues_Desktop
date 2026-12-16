@@ -49,9 +49,11 @@ async function settingsView(): Promise<SettingsView> {
       provider: config.tts.provider,
       model: config.tts.model,
       hasKey:
-        config.tts.provider === 'siliconflow'
-          ? settings.sfApiKey.length > 0
-          : settings.fishApiKey.length > 0,
+        config.tts.provider === 'local'
+          ? true
+          : config.tts.provider === 'siliconflow'
+            ? settings.sfApiKey.length > 0
+            : settings.fishApiKey.length > 0,
       voiceSet: config.tts.siliconflowVoice.length > 0
     },
     debug: { perf: config.debug.perf },

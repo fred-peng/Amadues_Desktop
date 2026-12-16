@@ -6,7 +6,7 @@ import type { AppConfig } from '../shared/api'
 export type { AppConfig }
 
 const DEFAULT_CONFIG: AppConfig = {
-  version: 2,
+  version: 3,
   window: { x: null, y: null, width: 380, height: 560 },
   alwaysOnTop: true,
   modelId: null,
@@ -18,10 +18,13 @@ const DEFAULT_CONFIG: AppConfig = {
     maxTokens: 400
   },
   tts: {
-    provider: 'siliconflow',
+    provider: 'local',
     model: 'FunAudioLLM/CosyVoice2-0.5B',
     // wav 无损：mp3 走的是 ~94kbps 的低码率，长句上能听出压缩感
     format: 'wav',
+    // 本地 GPT-SoVITS 侧车（第二轮微调权重），默认本地优先
+    localServerUrl: 'http://127.0.0.1:9889',
+    localHome: process.env['AMADEUS_TTS_HOME'] ?? 'E:/deepseek/AmadeusTTS',
     fishApiKey: '',
     // 社区里的红莉栖音色（fish.audio，国内连不上，留作备用）
     referenceId: 'b450b19370434173b121446057622e9b',
@@ -74,6 +77,12 @@ export async function loadConfig(): Promise<AppConfig> {
     if ((parsed.version ?? 1) < 2) {
       cache.version = 2
       if (cache.tts.format === 'mp3') cache.tts.format = 'wav'
+    }
+
+    // 迁移到 v3：本地微调模型可用，默认改用本地（云端仍可在设置里切回）
+    if ((parsed.version ?? 1) < 3) {
+      cache.version = 3
+      if (cache.tts.provider === 'siliconflow') cache.tts.provider = 'local'
     }
   } catch {
     // 首次启动或文件损坏：回落到默认值

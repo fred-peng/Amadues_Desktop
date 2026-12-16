@@ -10,10 +10,16 @@ export interface LlmConfig {
 }
 
 export interface TtsConfig {
-  provider: 'siliconflow' | 'fish' | 'mock' | 'none'
+  provider: 'local' | 'siliconflow' | 'fish' | 'mock' | 'none'
   /** 当前 provider 使用的模型名 */
   model: string
   format: 'mp3' | 'wav'
+
+  // 本地 GPT-SoVITS（侧车 HTTP 服务）
+  /** 侧车地址，默认 http://127.0.0.1:9889 */
+  localServerUrl: string
+  /** 训练目录（含 envs/amadeus-tts 与 tools/tts-server.py） */
+  localHome: string
 
   // Fish Audio
   /** 主进程保存；下发渲染进程时会被抹掉 */
