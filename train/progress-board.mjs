@@ -12,6 +12,7 @@
 //   2. 只读 tail（最后 40000 字符），日志再大也不卡。
 //   3. 崩溃检测：日志尾部出现 Traceback / OOM / FileNotFoundError 就标红。
 import { createServer } from 'node:http'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -20,6 +21,40 @@ const LOG = process.env.BOARD_LOG ?? join(ROOT, 'logs', 'train-s2.log')
 const TOTAL_EPOCHS = Number(process.env.BOARD_TOTAL_EPOCHS ?? 8)
 const PORT = Number(process.env.BOARD_PORT ?? 9880)
 const WEIGHT_DIRS = (process.env.BOARD_WEIGHT_DIRS ?? 'SoVITS_weights_v2,GPT_weights_v2').split(',')
+
+// ---------------- 显存监测 ----------------
+// nvidia-smi 几百毫秒一次太贵，缓存 30 秒；页面上会显示这个数据的"年龄"。
+const GPU_CACHE_MS = 30_000
+let gpuCache = { at: 0, data: null }
+
+function gpuInfo() {
+  const now = Date.now()
+  if (gpuCache.data && now - gpuCache.at < GPU_CACHE_MS) {
+    return { ...gpuCache.data, ageSec: Math.round((now - gpuCache.at) / 1000) }
+  }
+  try {
+    const out = execFileSync(
+      'nvidia-smi',
+      ['--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu', '--format=csv,noheader,nounits'],
+      { timeout: 4000, encoding: 'utf8' }
+    ).trim()
+    const parts = out.split(/\r?\n/)[0].split(',').map((s) => Number(s.trim()))
+    if (parts.length >= 2 && parts.every((n) => Number.isFinite(n))) {
+      gpuCache = {
+        at: now,
+        data: {
+          usedMb: parts[0],
+          totalMb: parts[1],
+          utilPct: Number.isFinite(parts[2]) ? parts[2] : null,
+          tempC: Number.isFinite(parts[3]) ? parts[3] : null
+        }
+      }
+    }
+  } catch {
+    /* 没有 nvidia-smi / 查询失败：保持上一次的值 */
+  }
+  return gpuCache.data ? { ...gpuCache.data, ageSec: 0 } : null
+}
 
 function status() {
   if (!existsSync(LOG)) return { ok: false, message: '还没开始训练' }
@@ -137,6 +172,7 @@ function status() {
     crashed: s1Fresh ? false : crashed,
     finished,
     logAgeSec: s1UpdatedAt !== null ? Math.round(Date.now() / 1000 - s1UpdatedAt) : Math.round((Date.now() - logMtime) / 1000),
+    gpu: gpuInfo(),
     weights: weights.sort((a, b) => b.mtime - a.mtime)
   }
 }
@@ -161,6 +197,9 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><title>Amadeus �
   <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
   <div class="row"><span id="epoch">epoch -</span><span id="step">-</span></div>
   <div class="row" style="margin-top:6px"><span id="elapsed"></span><span id="eta"></span></div>
+  <div style="margin-top:20px" class="muted">显存 <span id="gpu-age"></span></div>
+  <div class="row" style="margin-top:4px"><span id="gpu-text">--</span><span id="gpu-util"></span></div>
+  <div class="bar" style="height:14px"><div class="fill" id="gpu-fill" style="width:0%;background:linear-gradient(90deg,#2f6f8f,#6ab7ff)"></div></div>
   <div style="margin-top:22px" class="muted">产出权重</div>
   <div id="weights" style="margin-top:6px"></div>
   <div style="margin-top:22px" class="muted">日志 <code id="logpath"></code></div>
@@ -178,6 +217,16 @@ async function tick(){
     document.getElementById('step').textContent = s.step + ' / ' + s.totalSteps + ' 步'
     document.getElementById('elapsed').textContent = '本轮已用 ' + s.elapsed
     document.getElementById('eta').textContent = '剩余 ' + s.eta
+    if (s.gpu) {
+      const pct = Math.round((s.gpu.usedMb / s.gpu.totalMb) * 100)
+      document.getElementById('gpu-text').textContent = s.gpu.usedMb + ' / ' + s.gpu.totalMb + ' MB  (' + pct + '%)'
+      document.getElementById('gpu-fill').style.width = pct + '%'
+      document.getElementById('gpu-util').textContent = s.gpu.utilPct !== null ? 'GPU ' + s.gpu.utilPct + '%' : ''
+      const age = s.gpu.ageSec ?? 0
+      document.getElementById('gpu-age').textContent = age > 0 ? '（' + age + ' 秒前采样，约 30 秒刷新）' : '（刚采样）'
+    } else {
+      document.getElementById('gpu-text').textContent = '无法读取显存'
+    }
     const m = document.getElementById('msg')
     m.className = s.crashed ? 'warn' : s.finished ? 'ok' : 'muted'
     m.textContent = s.crashed ? '检测到错误！看日志尾部' : s.finished ? '训练完成' : (s.logAgeSec > 60 ? '日志 ' + s.logAgeSec + ' 秒没更新' : '运行中')
