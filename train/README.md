@@ -27,6 +27,8 @@ http://127.0.0.1:9880
 | `BOARD_TOTAL_EPOCHS` | `8` | 总轮数（显示 `epoch n / N`） |
 | `BOARD_LOG` | `<ROOT>/logs/train-s2.log` | 要监听的日志 |
 | `BOARD_WEIGHT_DIRS` | `SoVITS_weights_v2,GPT_weights_v2` | 权重目录（相对 `GPT-SoVITS/`） |
+| `BOARD_S1_JSON` | 空 | s1 的进度 JSON（由 `s1-status.py` 生成）；设置后看板用它算步数 |
+| `BOARD_TOTAL_STEPS` | 0 | s1 总步数（配合 `BOARD_S1_JSON` 算百分比/ETA） |
 
 换任务（s1、别的模型）只要改 `BOARD_LOG` / `BOARD_TOTAL_EPOCHS` / `BOARD_WEIGHT_DIRS`。
 
@@ -40,20 +42,35 @@ http://127.0.0.1:9880
 
 ### 跑 GPT（s1）训练时
 
+s1 用 PyTorch Lightning，**进度条只在真正的终端里渲染**；用管道写进日志文件时它不输出进度，
+日志里只有开头的模型摘要，训练期间基本不动。所以看板改从 TensorBoard 事件读进度：
+
 ```bash
-# 看板换成监听 s1 的日志 / 15 轮 / GPT 权重目录
-BOARD_LOG=E:/deepseek/AmadeusTTS/logs/train-s1.log \
-BOARD_TOTAL_EPOCHS=15 \
+# 1) 事件监测：把 events 里的 epoch/total_loss_step 转成 JSON（可同时写进度日志、算步速/ETA）
+python train/s1-status.py \
+  E:/deepseek/AmadeusTTS/logs/amadeus2/logs_s1_v2 \
+  E:/deepseek/AmadeusTTS/logs/s1-status.json \
+  E:/deepseek/AmadeusTTS/logs/s1-progress.log 6804 12
+
+# 2) 看板：多指两个环境变量
+BOARD_LOG=E:/deepseek/AmadeusTTS/logs/train-s1-2.log \
+BOARD_TOTAL_EPOCHS=12 \
 BOARD_WEIGHT_DIRS=GPT_weights_v2 \
+BOARD_S1_JSON=E:/deepseek/AmadeusTTS/logs/s1-status.json \
+BOARD_TOTAL_STEPS=6804 \
 node train/progress-board.mjs
 
+# 3) 训练
 node train/run-train.mjs GPT_SoVITS/s1_train.py \
-  E:/deepseek/AmadeusTTS/configs/s1-v2-amadeus.yaml \
-  E:/deepseek/AmadeusTTS/logs/train-s1.log
+  E:/deepseek/AmadeusTTS/configs/s1-v2-amadeus2.yaml \
+  E:/deepseek/AmadeusTTS/logs/train-s1-2.log
 ```
 
-s1 的进度条是 Lightning 的格式（`Epoch 0:  42%|██▎| 108/258 [00:24<00:33]`），
-已经用样本验证过看板的正则能匹配；轮次靠"进度条回退"识别，不依赖 Lightning 的 epoch 行。
+- Lightning 每 50 步才写一次标量；看板用最近几个标量估步速并**外推当前步**，进度条才平滑
+- `BOARD_TOTAL_STEPS` = 每轮批次数 × 总轮数（如 567 × 12 = 6804），用来算百分比和「剩余」
+- 6GB 显卡实测：batch 8 → 约 5.9GB 后 OOM；batch 6 在重启时也会 OOM；**batch 4 + 12 轮约 12 分钟**跑完，
+  显存仍约 5.9GB（占用主要是模型/优化器/碎片，不是激活值）
+- `python train/s1-status.py` 的 `total_steps / total_epochs` 参数与看板保持一致
 
 ## 看板读什么
 
