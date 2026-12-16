@@ -44,3 +44,11 @@ desktop.ini
 .vscode/
 *.swp
 /assets/clips/meta-*.jsonl
+
+# 通用临时/备份产物
+*.tmp
+*.part
+*.bak
+*.orig
+coverage/
+.history/

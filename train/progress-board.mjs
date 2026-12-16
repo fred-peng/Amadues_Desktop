@@ -1,7 +1,7 @@
 // 训练进度看板：读取训练日志，在 http://127.0.0.1:<BOARD_PORT> 实时显示
 //
 // 环境变量：
-//   AMADEUS_TTS_ROOT   训练目录，默认 E:/deepseek/AmadeusTTS
+//   AMADEUS_TTS_ROOT   训练目录，默认 ~/AmadeusTTS
 //   BOARD_PORT         监听端口，默认 9880
 //   BOARD_TOTAL_EPOCHS 总轮数，默认 8
 //   BOARD_LOG          日志文件，默认 <ROOT>/logs/train-s2.log
@@ -14,9 +14,10 @@
 import { createServer } from 'node:http'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const ROOT = process.env.AMADEUS_TTS_ROOT ?? 'E:/deepseek/AmadeusTTS'
+const ROOT = process.env.AMADEUS_TTS_ROOT ?? join(homedir(), 'AmadeusTTS')
 const LOG = process.env.BOARD_LOG ?? join(ROOT, 'logs', 'train-s2.log')
 const TOTAL_EPOCHS = Number(process.env.BOARD_TOTAL_EPOCHS ?? 8)
 const PORT = Number(process.env.BOARD_PORT ?? 9880)

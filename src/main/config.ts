@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { promises as fs } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { AppConfig } from '../shared/api'
 
@@ -24,7 +25,7 @@ const DEFAULT_CONFIG: AppConfig = {
     format: 'wav',
     // 本地 GPT-SoVITS 侧车（第二轮微调权重），默认本地优先
     localServerUrl: 'http://127.0.0.1:9889',
-    localHome: process.env['AMADEUS_TTS_HOME'] ?? 'E:/deepseek/AmadeusTTS',
+    localHome: process.env['AMADEUS_TTS_HOME'] ?? join(homedir(), 'AmadeusTTS'),
     fishApiKey: '',
     // 社区里的红莉栖音色（fish.audio，国内连不上，留作备用）
     referenceId: 'b450b19370434173b121446057622e9b',

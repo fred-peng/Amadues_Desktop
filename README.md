@@ -110,7 +110,7 @@ cp .env.example .env
 
 ### 本地 GPT-SoVITS（默认）
 
-- **侧车**：`E:\deepseek\AmadeusTTS\tools\tts-server.py`（源码在 `train/tts-server.py`），
+- **侧车**：`$AMADEUS_TTS_HOME/tools/tts-server.py`（源码在 `train/tts-server.py`），
   加载模型后监听 `http://127.0.0.1:9889`（`GET /health`、`POST /tts`）
 - **权重**：`GPT_weights_v2/amadeus2-e12.ckpt` + `SoVITS_weights_v2/amadeus2_e8_s4472.pth`
 - **训练数据**：2295 条日语片段（原 267 条的两轮扩充，训练前把姓名汉字换成假名）
@@ -120,7 +120,7 @@ cp .env.example .env
 - **首句延迟**：实测 4~7 秒（非流式，整句合成完才返回），比云端慢
 - **显存**：应用 + 侧车约 **1.8 GB**；训练时另算（峰值约 5.9 GB）
 
-训练环境放在训练目录（不在本仓库）：`E:\deepseek\AmadeusTTS`，可用环境变量
+训练环境放在训练目录（不在本仓库），默认 `~/AmadeusTTS`，可用环境变量
 `AMADEUS_TTS_HOME` 覆盖；`tts.localHome`、`tts.localServerUrl` 也可在 `.data/config.json` 里改。
 更多细节（训练、看板、权重、踩坑）见 [`train/README.md`](train/README.md)。
 
@@ -183,7 +183,7 @@ AMADEUS_SILICONFLOW_API_KEY=sk-...
 ## 训练工具
 
 本地 GPT-SoVITS 微调用的进度看板、启动包装器、权重说明与踩坑记录在
-[`train/README.md`](train/README.md)。训练目录 `E:\deepseek\AmadeusTTS` 下的脚本
+[`train/README.md`](train/README.md)。训练目录（`AMADEUS_TTS_HOME`）下的脚本
 （本仓库 `train/` 里保留了源码副本）：`fetch-data-*.mjs`、`make-list2.mjs`、
 `make-train-configs2.mjs`、`progress-board.mjs`、`run-train.mjs`、`s1-status.py`、`tts-server.py`。
 
@@ -213,7 +213,7 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
 2. **打包版的数据目录是 `%APPDATA%\Amadeus`**，与开发时用的 `.data/` 相互独立。
    首次运行请在托盘 → 设置里填 API Key；也可以把 `.data/config.json` 复制过去。
 
-3. **本地语音不随打包分发**：侧车脚本和模型在 `E:\deepseek\AmadeusTTS`（训练目录），
+3. **本地语音不随打包分发**：侧车脚本和模型在训练目录（`AMADEUS_TTS_HOME` / `tts.localHome`），
    `tts.localHome` 默认指向它。换机器时要么带上训练目录，要么在设置里切到云端。
 
 4. **`npm run dist`（NSIS）在受限或非交互环境里会失败**：electron-builder 需要
@@ -229,7 +229,7 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
    ```
 
    它会把 `dist/win-unpacked` 和 `assets/` 复制成一份**绿色版**到
-   `E:\deepseek\AmadeusApp`（标签之外），双击其中的 `Amadeus.exe` 即可。
+   工作区上两级的 `AmadeusApp` 目录（标签之外），双击其中的 `Amadeus.exe` 即可。
    默认目标可用 `AMADEUS_STAGE_DIR` 覆盖。
 
    之所以不用 portable 单文件：NSIS 自解压在部分机器上会报
@@ -238,14 +238,14 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
 
 ## 已知环境限制
 
-- **项目目录带「低完整性」标签时，Chromium 应用必崩**。本仓库所在的
-  `E:\deepseek\dsh_workflow` 被 DSH 的 workspace-write 打了
+- **项目目录带「低完整性」标签时，Chromium 应用必崩**。本仓库所在目录树
+  被 DSH 的 workspace-write 打了
   `Mandatory Label\Low Mandatory Level`，且可继承。放在这个树里的 Electron 应用会：
   1. 沙箱初始化检查失败 → `0x80000003`（STATUS_BREAKPOINT，进程 int3 自杀）
   2. 加 `--no-sandbox` 绕过第一道检查 → 继续死在 crashpad → `0xFFFF7003`（-36861）
   3. 表现是：不执行任何 JS、不建 `userData`、几乎无输出
 
-  因此 `scripts/launch.mjs` 会先把运行时镜像到 `E:\deepseek\AmadeusRun`（工作区上两级，标签之外）再启动，
+  因此 `scripts/launch.mjs` 会先把运行时镜像到工作区上两级的 `AmadeusRun` 目录（标签之外）再启动，
   应用数据则通过 `AMADEUS_DATA_DIR` 指回工作区的 `.data\`。
   **如果把仓库移到不带低完整性标签的目录，这层镜像就不再必要。**
 - **不能在 DSH 这类低完整性（Low IL）shell 里启动 GUI**：低完整性进程写不了 `%APPDATA%`，Chromium 的沙箱与崩溃上报也起不来。请从资源管理器或普通终端（中完整性）启动。

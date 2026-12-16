@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, existsSync, openSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { log } from './logger'
@@ -45,7 +46,7 @@ export async function ensureLocalTts(local: { localHome: string; localUrl: strin
   if (await healthy()) return
   if (starting) return starting
 
-  const home = local.localHome || process.env['AMADEUS_TTS_HOME'] || 'E:/deepseek/AmadeusTTS'
+  const home = local.localHome || process.env['AMADEUS_TTS_HOME'] || join(homedir(), 'AmadeusTTS')
   const py = pythonPath(home)
   const script = serverScript(home)
   if (!existsSync(py)) throw new Error(`找不到本机 Python：${py}（AMADEUS_TTS_HOME 配置是否正确？）`)

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { AppConfig } from '../shared/api'
 import { assetsRoot } from './protocol'
@@ -62,7 +63,7 @@ export function ttsSettings(config: AppConfig): TtsSettings {
     refAudioPath,
     refText,
     localUrl: env('AMADEUS_LOCAL_TTS_URL') || config.tts.localServerUrl || 'http://127.0.0.1:9889',
-    localHome: env('AMADEUS_TTS_HOME') || config.tts.localHome || 'E:/deepseek/AmadeusTTS'
+    localHome: env('AMADEUS_TTS_HOME') || config.tts.localHome || join(homedir(), 'AmadeusTTS')
   }
 }
 

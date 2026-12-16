@@ -8,12 +8,14 @@
 // 例:   node run-train.mjs GPT_SoVITS/s2_train.py configs/s2-v2-amadeus.json logs/train-s2.log
 //
 // 环境变量：
-//   AMADEUS_TTS_ROOT   训练目录，默认 E:/deepseek/AmadeusTTS
+//   AMADEUS_TTS_ROOT   训练目录，默认 ~/AmadeusTTS
 //   AMADEUS_CUDA_DEV   显存卡号，默认 0
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
-const ROOT = process.env.AMADEUS_TTS_ROOT ?? 'E:/deepseek/AmadeusTTS'
+const ROOT = process.env.AMADEUS_TTS_ROOT ?? join(homedir(), 'AmadeusTTS')
 const PY = `${ROOT}/envs/amadeus-tts/python.exe`
 const [script, config, logFile] = process.argv.slice(2)
 if (!script || !config || !logFile) {

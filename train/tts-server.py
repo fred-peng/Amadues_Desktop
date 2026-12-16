@@ -20,7 +20,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-ROOT = os.environ.get("AMADEUS_TTS_ROOT", r"E:\deepseek\AmadeusTTS")
+ROOT = os.environ.get("AMADEUS_TTS_ROOT", os.path.expanduser("~/AmadeusTTS"))
 GSV = os.path.join(ROOT, "GPT-SoVITS")
 os.chdir(GSV)
 sys.path.insert(0, GSV)

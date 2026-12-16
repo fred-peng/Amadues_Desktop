@@ -1,14 +1,14 @@
 # 训练进度看板（GPT-SoVITS 微调用）
 
 一个单文件 Node 看板：读训练日志，在浏览器里实时显示 epoch / 步数 / 百分比 / 剩余时间 / 已产出权重。
-2026-12-14 为 Kurisu 语音微调（E:\deepseek\AmadeusTTS）写的，记录在这里备以后复用。
+2026-12-14 为 Kurisu 语音微调（训练目录 `AMADEUS_TTS_ROOT`，默认 `~/AmadeusTTS`）写的，记录在这里备以后复用。
 
 ![看板](board-preview.png)
 
 ## 怎么用
 
 ```bash
-# 1) 起看板（默认 9880 端口，读 E:/deepseek/AmadeusTTS/logs/train-s2.log）
+# 1) 起看板（默认 9880 端口，读 $AMADEUS_TTS_ROOT/logs/train-s2.log）
 node train/progress-board.mjs
 
 # 2) 用包装器启训练（它会同时把输出写进日志，供看板读取）
@@ -22,7 +22,7 @@ http://127.0.0.1:9880
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `AMADEUS_TTS_ROOT` | `E:/deepseek/AmadeusTTS` | 训练目录 |
+| `AMADEUS_TTS_ROOT` | `~/AmadeusTTS` | 训练目录 |
 | `BOARD_PORT` | `9880` | 看板端口 |
 | `BOARD_TOTAL_EPOCHS` | `8` | 总轮数（显示 `epoch n / N`） |
 | `BOARD_LOG` | `<ROOT>/logs/train-s2.log` | 要监听的日志 |
@@ -48,22 +48,22 @@ s1 用 PyTorch Lightning，**进度条只在真正的终端里渲染**；用管�
 ```bash
 # 1) 事件监测：把 events 里的 epoch/total_loss_step 转成 JSON（可同时写进度日志、算步速/ETA）
 python train/s1-status.py \
-  E:/deepseek/AmadeusTTS/logs/amadeus2/logs_s1_v2 \
-  E:/deepseek/AmadeusTTS/logs/s1-status.json \
-  E:/deepseek/AmadeusTTS/logs/s1-progress.log 6804 12
+  $AMADEUS_TTS_ROOT/logs/amadeus2/logs_s1_v2 \
+  $AMADEUS_TTS_ROOT/logs/s1-status.json \
+  $AMADEUS_TTS_ROOT/logs/s1-progress.log 6804 12
 
 # 2) 看板：多指两个环境变量
-BOARD_LOG=E:/deepseek/AmadeusTTS/logs/train-s1-2.log \
+BOARD_LOG=$AMADEUS_TTS_ROOT/logs/train-s1-2.log \
 BOARD_TOTAL_EPOCHS=12 \
 BOARD_WEIGHT_DIRS=GPT_weights_v2 \
-BOARD_S1_JSON=E:/deepseek/AmadeusTTS/logs/s1-status.json \
+BOARD_S1_JSON=$AMADEUS_TTS_ROOT/logs/s1-status.json \
 BOARD_TOTAL_STEPS=6804 \
 node train/progress-board.mjs
 
 # 3) 训练
 node train/run-train.mjs GPT_SoVITS/s1_train.py \
-  E:/deepseek/AmadeusTTS/configs/s1-v2-amadeus2.yaml \
-  E:/deepseek/AmadeusTTS/logs/train-s1-2.log
+  $AMADEUS_TTS_ROOT/configs/s1-v2-amadeus2.yaml \
+  $AMADEUS_TTS_ROOT/logs/train-s1-2.log
 ```
 
 - Lightning 每 50 步才写一次标量；看板用最近几个标量估步速并**外推当前步**，进度条才平滑
@@ -109,7 +109,7 @@ node train/run-train.mjs GPT_SoVITS/s1_train.py \
 
 | 文件 | 位置 | 说明 |
 |---|---|---|
-| 侧车服务 | `E:\deepseek\AmadeusTTS\tools\tts-server.py`（源码 `train/tts-server.py`） | 常驻进程，加载模型后提供 HTTP 接口 |
+| 侧车服务 | `$AMADEUS_TTS_HOME/tools/tts-server.py`（源码 `train/tts-server.py`） | 常驻进程，加载模型后提供 HTTP 接口 |
 | 应用侧 | `src/main/local-tts.ts` | 探测/拉起侧车、`POST /tts` 合成 |
 | TTS 抽象 | `src/main/tts.ts` | `provider: 'local'`，与云端 `siliconflow`/`fish` 并列 |
 | 设置 | `src/renderer/settings.html` | 提供方下拉增加「本地 GPT-SoVITS」 |
@@ -145,5 +145,5 @@ POST /tts  {"text":"..."}        → audio/wav（32kHz / 16bit / 单声道）
 
 - **首句延迟 4~7 秒**（CPU 侧文本前端 + GPU 推理，不是流式），比云端慢
 - 需要显卡：应用 + 侧车合计约 1.8 GB 显存，训练时 5.9 GB 的占用另算
-- 模型不随应用打包，依赖 `E:\deepseek\AmadeusTTS` 目录
+- 模型不随应用打包，依赖训练目录（`AMADEUS_TTS_HOME`）
 
