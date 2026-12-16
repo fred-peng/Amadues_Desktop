@@ -52,12 +52,42 @@ function status() {
     epoch = epochs.length > 0 ? Number(epochs[epochs.length - 1][1]) : 1
   }
 
+  // s1 (Lightning) 不在 stdout 打进度条：用 tensorboard 事件转出来的 JSON 补充轮次/步数
+  let s1Pct = null
+  let s1Step = null
+  let s1Total = null
+  let s1Fresh = false
+  let s1UpdatedAt = null
+  if (process.env.BOARD_S1_JSON && existsSync(process.env.BOARD_S1_JSON)) {
+    try {
+      const s1 = JSON.parse(readFileSync(process.env.BOARD_S1_JSON, 'utf8'))
+      const totalSteps = Number(process.env.BOARD_TOTAL_STEPS ?? 0)
+      if (s1.updatedAt && Date.now() / 1000 - s1.updatedAt < 120) { s1Fresh = true; s1UpdatedAt = s1.updatedAt }
+      if (totalSteps > 0 && typeof s1.step === 'number') {
+        const perEpoch = totalSteps / TOTAL_EPOCHS
+        epoch = Math.min(TOTAL_EPOCHS, Math.floor(s1.step / perEpoch) + 1)
+        s1Pct = Math.min(100, Math.round((s1.step / totalSteps) * 100))
+        s1Step = s1.step
+        s1Total = totalSteps
+      } else if (typeof s1.epoch === 'number') {
+        epoch = Math.floor(s1.epoch) + 1
+        s1Pct = Math.min(100, Math.round((epoch / TOTAL_EPOCHS) * 100))
+      }
+    } catch {
+      /* 事件还没写出来 */
+    }
+  }
+  // s1 的 stdout 平时不更新（Lightning 不打印进度），只要事件监测还在更新，就视为在跑
+
   const exitMatches = [...raw.matchAll(/\[wrapper\] process exited with code (-?\d+)/g)]
   const lastExit = exitMatches.length > 0 ? exitMatches[exitMatches.length - 1] : null
-  // 暂停后重启会追加到同一份日志：旧的 "process exited" 行还在，但那不是当前状态。
-  // 如果最后一次退出之后又出现了训练开始标记，说明已经重新在跑了。
+  // 暂停/崩溃后重启会追加到同一份日志：旧的退出行还在，但那不是当前状态。
+  // 退出之后又出现了训练启动痕迹（s2 的 "start training from epoch"；s1 的 dataset 行）就说明在跑。
+  const afterLastExit = lastExit !== null ? raw.slice(lastExit.index + lastExit[0].length) : ''
   const resumedAfterExit =
-    lastExit !== null && raw.indexOf('start training from epoch', lastExit.index) !== -1
+    lastExit !== null &&
+    (afterLastExit.includes('start training from epoch') ||
+      /dataset\.__len__|LOCAL_RANK|GPU available|semantic_data_len/.test(afterLastExit))
   const exitCode =
     lastExit !== null && !resumedAfterExit ? Number(lastExit[1]) : null
   // 数据初始化阶段会有 6 条 "Failed to convert phonemes" 的 KeyError（样本被跳过），
@@ -77,6 +107,7 @@ function status() {
   // s1 没有进度条时：结束后直接显示 100% / 最后一轮，避免一直停在 0%
   let shownPct = last ? Number(last[1]) : 0
   let shownEpoch = epoch
+  if (s1Pct !== null && !finished) shownPct = s1Pct
   if (finished && bars.length === 0) {
     shownPct = 100
     shownEpoch = TOTAL_EPOCHS
@@ -98,14 +129,14 @@ function status() {
     ok: true,
     epoch: shownEpoch,
     totalEpochs: TOTAL_EPOCHS,
-    step: last ? Number(last[2]) : 0,
-    totalSteps: last ? Number(last[3]) : 0,
+    step: s1Step !== null ? s1Step : last ? Number(last[2]) : 0,
+    totalSteps: s1Total !== null ? s1Total : last ? Number(last[3]) : 0,
     pct: shownPct,
     elapsed: last ? last[4] : '-',
     eta: last ? last[5] : '-',
-    crashed,
+    crashed: s1Fresh ? false : crashed,
     finished,
-    logAgeSec: Math.round((Date.now() - logMtime) / 1000),
+    logAgeSec: s1UpdatedAt !== null ? Math.round(Date.now() / 1000 - s1UpdatedAt) : Math.round((Date.now() - logMtime) / 1000),
     weights: weights.sort((a, b) => b.mtime - a.mtime)
   }
 }
