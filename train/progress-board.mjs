@@ -31,27 +31,35 @@ function status() {
   const last = bars.length > 0 ? bars[bars.length - 1] : null
 
   // 轮次：Train Epoch 每 100 步才打一行，不能单独当依据。
-  // 用"进度条回退"次数算，但：
-  //   - 要看整份日志（只看尾部会少算）
-  //   - 只统计与最后一条同总步数的进度条（启动时的数据集加载条会被误算成回退）
+  // 最稳的基准是最后一次 "start training from epoch N"（续训时 N 会跳到恢复的轮次），
+  // 之后数"进度条回退"次数；只统计与当前总步数相同的进度条（数据集加载条会被误算）。
   const refTotal = last ? last[3] : null
-  let resets = 0
-  let prevStep = -1
-  if (refTotal !== null) {
+  const starts = [...raw.matchAll(/start training from epoch (\d+)/g)]
+  const lastStart = starts.length > 0 ? starts[starts.length - 1] : null
+  let epoch = 1
+  if (lastStart !== null && refTotal !== null) {
+    let resets = 0
+    let prevStep = -1
     for (const b of raw.matchAll(/(\d+)%[^\n\r]*?\|\s*(\d+)\/(\d+)\s*\[([\d:]+)<([\d:?]+)/g)) {
-      if (b[3] !== refTotal) continue
+      if (b.index < lastStart.index || b[3] !== refTotal) continue
       const step = Number(b[2])
       if (prevStep >= 0 && step < prevStep) resets++
       prevStep = step
     }
+    epoch = Number(lastStart[1]) + resets
+  } else {
+    const epochs = [...raw.matchAll(/Train Epoch: (\d+)/g)]
+    epoch = epochs.length > 0 ? Number(epochs[epochs.length - 1][1]) : 1
   }
-  const epochFromBars = resets + 1
-  const epochs = [...raw.matchAll(/Train Epoch: (\d+)/g)]
-  const epochFromLog = epochs.length > 0 ? Number(epochs[epochs.length - 1][1]) : 1
-  const epoch = Math.max(epochFromBars, epochFromLog)
 
-  const exited = tail.match(/\[wrapper\] process exited with code (-?\d+)/)
-  const exitCode = exited ? Number(exited[1]) : null
+  const exitMatches = [...raw.matchAll(/\[wrapper\] process exited with code (-?\d+)/g)]
+  const lastExit = exitMatches.length > 0 ? exitMatches[exitMatches.length - 1] : null
+  // 暂停后重启会追加到同一份日志：旧的 "process exited" 行还在，但那不是当前状态。
+  // 如果最后一次退出之后又出现了训练开始标记，说明已经重新在跑了。
+  const resumedAfterExit =
+    lastExit !== null && raw.indexOf('start training from epoch', lastExit.index) !== -1
+  const exitCode =
+    lastExit !== null && !resumedAfterExit ? Number(lastExit[1]) : null
   // 数据初始化阶段会有 6 条 "Failed to convert phonemes" 的 KeyError（样本被跳过），
   // 那不是崩溃。真正的崩溃看：退出码非 0，或最近的 Traceback 不是那种警告。
   const recentTraceback = /Traceback/.test(tail.slice(-1500))
@@ -59,7 +67,8 @@ function status() {
   const realTraceback = recentTraceback && !phonemeWarn
   const crashed =
     /CUDA out of memory|FileNotFoundError/.test(tail.slice(-4000)) ||
-    (exitCode !== null ? exitCode !== 0 : realTraceback)
+    exitCode !== null && exitCode !== 0
+  void realTraceback
   // 正常退出（退出码 0）就是跑完了。s1 是 Lightning 训练，进度条可能根本不写进日志，
   // 不能只靠"数进度条回退"来判断是否结束。
   const finished = exitCode === 0
