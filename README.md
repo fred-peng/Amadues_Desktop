@@ -189,6 +189,12 @@ AMADEUS_SILICONFLOW_API_KEY=sk-...
 
 ## 打包（B6）
 
+打包前先准备图标（生成物 `build/` 不入库，需要 `vendor/` 里的原作 logo）：
+
+```bash
+python tools/make-icons.py   # → build/icon.ico、build/icon.png、托盘图标 b64
+```
+
 ```bash
 npm run dist:portable   # 单文件 portable（推荐，双击即用）
 npm run dist:zip        # 免安装 zip
@@ -197,7 +203,7 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
 
 产物在 `dist/`。
 
-### 必须知道的四件事
+### 必须知道的几件事
 
 1. **安装包不含 `assets/`**。模型、参考音频、台词片段都受版权限制且体积大，
    需要手动放到 **exe 同级的 `assets/`** 目录：
@@ -256,11 +262,10 @@ npm run dist            # NSIS 安装包（需要在**交互式终端**里跑）
 
 ```
 assets/          立绘 / 参考音频 / 台词库（多数不入库，见 .gitignore）
-build/           electron-builder 图标等资源
+build/           electron-builder 图标等资源（生成物，不入库）
 design/          设计文档（按块编号）
 docs/            项目简介等对外文档
-resources/       应用图标等打包资源
-scripts/         启动器（launch.mjs）、打包暂存（stage-dist.mjs）等
+scripts/         启动器（launch.mjs）、打包暂存（stage-dist.mjs）、立绘下载等
 src/main/        主进程：窗口、托盘、IPC、配置、日志、对话、TTS
 src/preload/     contextBridge 桥接
 src/renderer/    渲染进程：界面、Live2D、音频播放、设置/日志页
